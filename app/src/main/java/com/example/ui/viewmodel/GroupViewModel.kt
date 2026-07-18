@@ -52,9 +52,9 @@ class GroupViewModel(private val groupRepository: GroupRepository) : ViewModel()
     }
 
     // Group Actions
-    fun createGroup(name: String, memberNames: List<String>) {
+    fun createGroup(name: String, memberNames: List<String>, createdAt: Long = System.currentTimeMillis()) {
         viewModelScope.launch {
-            val id = groupRepository.insertGroupWithMembers(name, memberNames)
+            val id = groupRepository.insertGroupWithMembers(name, memberNames, createdAt)
             selectGroup(id)
         }
     }

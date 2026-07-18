@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,10 +19,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.lifecycle.ViewModelProvider
 import com.example.ui.screens.*
 import com.example.ui.theme.ExpenseFlowTheme
@@ -51,13 +55,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by expenseViewModel.themeMode.collectAsState()
             val themeAccent by expenseViewModel.themeAccent.collectAsState()
+            val amoledBlack by expenseViewModel.amoledBlack.collectAsState()
             val onboardingCompleted by expenseViewModel.onboardingCompleted.collectAsState()
             val appLockEnabled by expenseViewModel.appLockEnabled.collectAsState()
 
             var isUnlocked by remember { mutableStateOf(!appLockEnabled) }
             var activeTab by remember { mutableStateOf("DASHBOARD") } // "DASHBOARD", "TRANSACTIONS", "SPLITS", "SETTINGS"
 
-            ExpenseFlowTheme(themeMode = themeMode, themeAccent = themeAccent) {
+            ExpenseFlowTheme(themeMode = themeMode, themeAccent = themeAccent, amoledBlack = amoledBlack) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -84,54 +89,128 @@ class MainActivity : ComponentActivity() {
                             Scaffold(
                                 modifier = Modifier.fillMaxSize(),
                                 bottomBar = {
-                                    NavigationBar(
-                                        modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
-                                        containerColor = MaterialTheme.colorScheme.surface
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .windowInsetsPadding(WindowInsets.navigationBars)
+                                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        NavigationBarItem(
-                                            selected = activeTab == "DASHBOARD",
-                                            onClick = { activeTab = "DASHBOARD" },
-                                            icon = { Icon(imageVector = Icons.Default.Dashboard, contentDescription = "Dashboard") },
-                                            label = { Text("Dashboard") }
-                                        )
-                                        NavigationBarItem(
-                                            selected = activeTab == "TRANSACTIONS",
-                                            onClick = { activeTab = "TRANSACTIONS" },
-                                            icon = { Icon(imageVector = Icons.Default.ReceiptLong, contentDescription = "Ledger") },
-                                            label = { Text("Ledger") }
-                                        )
-                                        NavigationBarItem(
-                                            selected = activeTab == "SPLITS",
-                                            onClick = { activeTab = "SPLITS" },
-                                            icon = { Icon(imageVector = Icons.Default.Groups, contentDescription = "Splits") },
-                                            label = { Text("Splits") }
-                                        )
-                                        NavigationBarItem(
-                                            selected = activeTab == "SETTINGS",
-                                            onClick = { activeTab = "SETTINGS" },
-                                            icon = { Icon(imageVector = Icons.Default.Settings, contentDescription = "Settings") },
-                                            label = { Text("Settings") }
-                                        )
+                                        Surface(
+                                            modifier = Modifier
+                                                .widthIn(max = 440.dp)
+                                                .height(68.dp),
+                                            shape = RoundedCornerShape(24.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
+                                            tonalElevation = 6.dp,
+                                            shadowElevation = 8.dp,
+                                            border = androidx.compose.foundation.BorderStroke(
+                                                width = 1.dp,
+                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                                            )
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                                                horizontalArrangement = Arrangement.SpaceAround,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                val navItems = listOf(
+                                                    Triple("DASHBOARD", Icons.Default.Dashboard, "Dashboard"),
+                                                    Triple("TRANSACTIONS", Icons.Default.ReceiptLong, "Ledger"),
+                                                    Triple("SPLITS", Icons.Default.Groups, "Splits"),
+                                                    Triple("SETTINGS", Icons.Default.Settings, "Settings")
+                                                )
+                                                
+                                                navItems.forEach { (code, icon, label) ->
+                                                    val isSelected = activeTab == code
+                                                    val scale by animateFloatAsState(
+                                                        targetValue = if (isSelected) 1.15f else 1.0f,
+                                                        animationSpec = spring(
+                                                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                            stiffness = Spring.StiffnessLow
+                                                        ),
+                                                        label = "scale"
+                                                    )
+                                                    val color by animateColorAsState(
+                                                        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                                        label = "color"
+                                                    )
+                                                    val bgAlpha by animateFloatAsState(
+                                                        targetValue = if (isSelected) 0.15f else 0.0f,
+                                                        animationSpec = tween(200),
+                                                        label = "bgAlpha"
+                                                    )
+
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .fillMaxHeight()
+                                                            .clickable(
+                                                                interactionSource = remember { MutableInteractionSource() },
+                                                                indication = null
+                                                            ) { activeTab = code },
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Column(
+                                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                                            modifier = Modifier
+                                                                .graphicsLayer(scaleX = scale, scaleY = scale)
+                                                                .clip(RoundedCornerShape(16.dp))
+                                                                .background(MaterialTheme.colorScheme.primary.copy(alpha = bgAlpha))
+                                                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = icon,
+                                                                contentDescription = label,
+                                                                tint = color,
+                                                                modifier = Modifier.size(22.dp)
+                                                            )
+                                                            AnimatedVisibility(
+                                                                visible = isSelected,
+                                                                enter = expandVertically(animationSpec = tween(200)) + fadeIn(),
+                                                                exit = shrinkVertically(animationSpec = tween(150)) + fadeOut()
+                                                            ) {
+                                                                Text(
+                                                                    text = label,
+                                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                                    color = color
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             ) { innerPadding ->
-                                when (activeTab) {
-                                    "DASHBOARD" -> DashboardScreen(
-                                        viewModel = expenseViewModel,
-                                        modifier = Modifier.padding(innerPadding)
-                                    )
-                                    "TRANSACTIONS" -> TransactionsScreen(
-                                        viewModel = expenseViewModel,
-                                        modifier = Modifier.padding(innerPadding)
-                                    )
-                                    "SPLITS" -> GroupSplitScreen(
-                                        viewModel = groupViewModel,
-                                        modifier = Modifier.padding(innerPadding)
-                                    )
-                                    "SETTINGS" -> SettingsScreen(
-                                        viewModel = expenseViewModel,
-                                        modifier = Modifier.padding(innerPadding)
-                                    )
+                                AnimatedContent(
+                                    targetState = activeTab,
+                                    transitionSpec = {
+                                        fadeIn(animationSpec = tween(300)) + scaleIn(initialScale = 0.96f, animationSpec = tween(300)) togetherWith
+                                        fadeOut(animationSpec = tween(200))
+                                    },
+                                    label = "tabTransition"
+                                ) { targetTab ->
+                                    when (targetTab) {
+                                        "DASHBOARD" -> DashboardScreen(
+                                            viewModel = expenseViewModel,
+                                            modifier = Modifier.padding(innerPadding)
+                                        )
+                                        "TRANSACTIONS" -> TransactionsScreen(
+                                            viewModel = expenseViewModel,
+                                            modifier = Modifier.padding(innerPadding)
+                                        )
+                                        "SPLITS" -> GroupSplitScreen(
+                                            viewModel = groupViewModel,
+                                            modifier = Modifier.padding(innerPadding)
+                                        )
+                                        "SETTINGS" -> SettingsScreen(
+                                            viewModel = expenseViewModel,
+                                            modifier = Modifier.padding(innerPadding)
+                                        )
+                                    }
                                 }
                             }
                         }

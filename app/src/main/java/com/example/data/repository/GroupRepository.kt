@@ -22,8 +22,8 @@ class GroupRepository(private val groupDao: GroupDao) {
         return groupDao.getParticularsForGroup(groupId)
     }
 
-    suspend fun insertGroupWithMembers(name: String, memberNames: List<String>): Long {
-        val groupId = groupDao.insertGroup(GroupEntity(name = name))
+    suspend fun insertGroupWithMembers(name: String, memberNames: List<String>, createdAt: Long = System.currentTimeMillis()): Long {
+        val groupId = groupDao.insertGroup(GroupEntity(name = name, createdAt = createdAt))
         val members = memberNames.map { GroupMember(groupId = groupId, name = it) }
         groupDao.insertMembers(members)
         return groupId

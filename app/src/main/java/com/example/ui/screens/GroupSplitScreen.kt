@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.app.DatePickerDialog
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -603,6 +604,8 @@ fun GroupSplitScreen(
             var name by remember { mutableStateOf("") }
             var description by remember { mutableStateOf("") }
             var totalAmount by remember { mutableStateOf("") }
+            var date by remember { mutableStateOf(activeGroup?.createdAt ?: System.currentTimeMillis()) }
+            val sdf = remember { SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()) }
 
             // Split states
             var splitEqually by remember { mutableStateOf(true) }
@@ -659,6 +662,34 @@ fun GroupSplitScreen(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth().testTag("bill_amount_input"),
+                            shape = RoundedCornerShape(12.dp)
+                        )
+
+                        OutlinedTextField(
+                            value = sdf.format(Date(date)),
+                            onValueChange = {},
+                            label = { Text("Date") },
+                            readOnly = true,
+                            trailingIcon = {
+                                IconButton(onClick = {
+                                    val cal = Calendar.getInstance()
+                                    cal.timeInMillis = date
+                                    DatePickerDialog(
+                                        context,
+                                        { _, year, month, dayOfMonth ->
+                                            val selectedCal = Calendar.getInstance()
+                                            selectedCal.set(year, month, dayOfMonth)
+                                            date = selectedCal.timeInMillis
+                                        },
+                                        cal.get(Calendar.YEAR),
+                                        cal.get(Calendar.MONTH),
+                                        cal.get(Calendar.DAY_OF_MONTH)
+                                    ).show()
+                                }) {
+                                    Icon(imageVector = Icons.Default.CalendarToday, contentDescription = "Pick Date")
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().testTag("bill_date_picker"),
                             shape = RoundedCornerShape(12.dp)
                         )
 
@@ -816,7 +847,7 @@ fun GroupSplitScreen(
                                         viewModel.addParticular(
                                             name = name.trim(),
                                             description = description.trim(),
-                                            date = System.currentTimeMillis(),
+                                            date = date,
                                             payments = finalPayments,
                                             benefits = finalBenefits
                                         )
@@ -841,6 +872,8 @@ fun GroupSplitScreen(
         var groupName by remember { mutableStateOf("") }
         var currentMemberInput by remember { mutableStateOf("") }
         val memberNames = remember { mutableStateListOf<String>() }
+        var groupDate by remember { mutableStateOf(System.currentTimeMillis()) }
+        val sdfGroup = remember { SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()) }
 
         Dialog(onDismissRequest = { showCreateGroupDialog = false }) {
             Card(
@@ -869,6 +902,34 @@ fun GroupSplitScreen(
                         placeholder = { Text("e.g., Goa Trip, Roommates") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("group_name_input"),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+
+                    OutlinedTextField(
+                        value = sdfGroup.format(Date(groupDate)),
+                        onValueChange = {},
+                        label = { Text("Group Creation Date") },
+                        readOnly = true,
+                        trailingIcon = {
+                            IconButton(onClick = {
+                                val cal = Calendar.getInstance()
+                                cal.timeInMillis = groupDate
+                                DatePickerDialog(
+                                    context,
+                                    { _, year, month, dayOfMonth ->
+                                        val selectedCal = Calendar.getInstance()
+                                        selectedCal.set(year, month, dayOfMonth)
+                                        groupDate = selectedCal.timeInMillis
+                                    },
+                                    cal.get(Calendar.YEAR),
+                                    cal.get(Calendar.MONTH),
+                                    cal.get(Calendar.DAY_OF_MONTH)
+                                ).show()
+                            }) {
+                                Icon(imageVector = Icons.Default.CalendarToday, contentDescription = "Pick Date")
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag("group_date_picker"),
                         shape = RoundedCornerShape(12.dp)
                     )
 
@@ -953,7 +1014,7 @@ fun GroupSplitScreen(
                         Button(
                             onClick = {
                                 if (groupName.isNotBlank() && memberNames.isNotEmpty()) {
-                                    viewModel.createGroup(groupName.trim(), memberNames.toList())
+                                    viewModel.createGroup(groupName.trim(), memberNames.toList(), groupDate)
                                     showCreateGroupDialog = false
                                 }
                             },

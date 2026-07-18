@@ -43,7 +43,23 @@ class ExpenseViewModel(
     private val _appLockEnabled = MutableStateFlow(settingsRepository.appLockEnabled)
     val appLockEnabled: StateFlow<Boolean> = _appLockEnabled.asStateFlow()
 
+    private val _showSavings = MutableStateFlow(settingsRepository.showSavings)
+    val showSavings: StateFlow<Boolean> = _showSavings.asStateFlow()
+
+    private val _amoledBlack = MutableStateFlow(settingsRepository.amoledBlack)
+    val amoledBlack: StateFlow<Boolean> = _amoledBlack.asStateFlow()
+
     // Preferences Setters
+    fun updateShowSavings(show: Boolean) {
+        settingsRepository.showSavings = show
+        _showSavings.value = show
+    }
+
+    fun updateAmoledBlack(enabled: Boolean) {
+        settingsRepository.amoledBlack = enabled
+        _amoledBlack.value = enabled
+    }
+
     fun updateProfileName(name: String) {
         settingsRepository.profileName = name
         _profileName.value = name

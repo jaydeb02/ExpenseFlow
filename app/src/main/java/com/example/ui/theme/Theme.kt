@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 
 // Emerald
 private val EmeraldLight = lightColorScheme(
@@ -94,10 +95,77 @@ private val CoralDark = darkColorScheme(
     onSurface = CoralOnSurfaceDark
 )
 
+// Midnight Royal
+private val MidnightLight = lightColorScheme(
+    primary = MidnightPrimaryLight,
+    onPrimary = MidnightOnPrimaryLight,
+    primaryContainer = MidnightPrimaryContainerLight,
+    onPrimaryContainer = MidnightOnPrimaryContainerLight,
+    background = MidnightBackgroundLight,
+    surface = MidnightSurfaceLight,
+    onBackground = MidnightOnBackgroundLight,
+    onSurface = MidnightOnSurfaceLight
+)
+private val MidnightDark = darkColorScheme(
+    primary = MidnightPrimaryDark,
+    onPrimary = MidnightOnPrimaryDark,
+    primaryContainer = MidnightPrimaryContainerDark,
+    onPrimaryContainer = MidnightOnPrimaryContainerDark,
+    background = MidnightBackgroundDark,
+    surface = MidnightSurfaceDark,
+    onBackground = MidnightOnBackgroundDark,
+    onSurface = MidnightOnSurfaceDark
+)
+
+// Ocean Breeze
+private val OceanLight = lightColorScheme(
+    primary = OceanPrimaryLight,
+    onPrimary = OceanOnPrimaryLight,
+    primaryContainer = OceanPrimaryContainerLight,
+    onPrimaryContainer = OceanOnPrimaryContainerLight,
+    background = OceanBackgroundLight,
+    surface = OceanSurfaceLight,
+    onBackground = OceanOnBackgroundLight,
+    onSurface = OceanOnSurfaceLight
+)
+private val OceanDark = darkColorScheme(
+    primary = OceanPrimaryDark,
+    onPrimary = OceanOnPrimaryDark,
+    primaryContainer = OceanPrimaryContainerDark,
+    onPrimaryContainer = OceanOnPrimaryContainerDark,
+    background = OceanBackgroundDark,
+    surface = OceanSurfaceDark,
+    onBackground = OceanOnBackgroundDark,
+    onSurface = OceanOnSurfaceDark
+)
+
+// Rose Blossom
+private val RoseLight = lightColorScheme(
+    primary = RosePrimaryLight,
+    onPrimary = RoseOnPrimaryLight,
+    primaryContainer = RosePrimaryContainerLight,
+    onPrimaryContainer = RoseOnPrimaryContainerLight,
+    background = RoseBackgroundLight,
+    surface = RoseSurfaceLight,
+    onBackground = RoseOnBackgroundLight,
+    onSurface = RoseOnSurfaceLight
+)
+private val RoseDark = darkColorScheme(
+    primary = RosePrimaryDark,
+    onPrimary = RoseOnPrimaryDark,
+    primaryContainer = RosePrimaryContainerDark,
+    onPrimaryContainer = RoseOnPrimaryContainerDark,
+    background = RoseBackgroundDark,
+    surface = RoseSurfaceDark,
+    onBackground = RoseOnBackgroundDark,
+    onSurface = RoseOnSurfaceDark
+)
+
 @Composable
 fun ExpenseFlowTheme(
     themeMode: String = "SYSTEM",
     themeAccent: String = "EMERALD",
+    amoledBlack: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val isDark = when (themeMode) {
@@ -106,11 +174,28 @@ fun ExpenseFlowTheme(
         else -> isSystemInDarkTheme()
     }
 
-    val colorScheme = when (themeAccent) {
+    val baseScheme = when (themeAccent) {
         "COSMIC_SLATE" -> if (isDark) SlateDark else SlateLight
         "LAVENDER" -> if (isDark) LavenderDark else LavenderLight
         "SUNSET_CORAL" -> if (isDark) CoralDark else CoralLight
+        "MIDNIGHT_ROYAL" -> if (isDark) MidnightDark else MidnightLight
+        "OCEAN_BREEZE" -> if (isDark) OceanDark else OceanLight
+        "ROSE_BLOSSOM" -> if (isDark) RoseDark else RoseLight
         else -> if (isDark) EmeraldDark else EmeraldLight // Default is Classic Emerald
+    }
+
+    val colorScheme = if (isDark && amoledBlack) {
+        baseScheme.copy(
+            background = Color.Black,
+            surface = Color.Black,
+            surfaceContainer = Color.Black,
+            surfaceContainerHigh = Color(0xFF121212),
+            surfaceContainerLow = Color(0xFF080808),
+            surfaceContainerLowest = Color.Black,
+            surfaceVariant = Color(0xFF161616)
+        )
+    } else {
+        baseScheme
     }
 
     MaterialTheme(

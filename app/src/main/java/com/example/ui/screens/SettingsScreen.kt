@@ -47,6 +47,7 @@ fun SettingsScreen(
     val profileName by viewModel.profileName.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
     val themeAccent by viewModel.themeAccent.collectAsState()
+    val amoledBlack by viewModel.amoledBlack.collectAsState()
     val firstDayOfWeek by viewModel.firstDayOfWeek.collectAsState()
     val appLockEnabled by viewModel.appLockEnabled.collectAsState()
 
@@ -57,7 +58,10 @@ fun SettingsScreen(
         Triple("EMERALD", "Classic Emerald", Color(0xFF006C4C)),
         Triple("COSMIC_SLATE", "Cosmic Slate", Color(0xFF3B5BA9)),
         Triple("LAVENDER", "Calming Lavender", Color(0xFF7545A9)),
-        Triple("SUNSET_CORAL", "Sunset Coral", Color(0xFFA53C1B))
+        Triple("SUNSET_CORAL", "Sunset Coral", Color(0xFFA53C1B)),
+        Triple("MIDNIGHT_ROYAL", "Midnight Royal", Color(0xFF1A237E)),
+        Triple("OCEAN_BREEZE", "Ocean Breeze", Color(0xFF006064)),
+        Triple("ROSE_BLOSSOM", "Rose Blossom", Color(0xFF880E4F))
     )
 
     // Setup file picker for JSON backup restore!
@@ -182,35 +186,66 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        accentOptions.forEach { (code, _, color) ->
-                            val isSel = themeAccent == code
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(color)
-                                    .border(
-                                        width = if (isSel) 3.dp else 0.dp,
-                                        color = if (isSel) MaterialTheme.colorScheme.onBackground else Color.Transparent,
-                                        shape = RoundedCornerShape(12.dp)
-                                    )
-                                    .clickable { viewModel.updateTheme(themeMode, code) },
-                                contentAlignment = Alignment.Center
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        accentOptions.chunked(4).forEach { rowOptions ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Start,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (isSel) {
+                                rowOptions.forEach { (code, name, color) ->
+                                    val isSel = themeAccent == code
                                     Box(
                                         modifier = Modifier
-                                            .size(8.dp)
-                                            .background(Color.White, CircleShape)
-                                    )
+                                            .padding(end = 12.dp)
+                                            .size(44.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(color)
+                                            .border(
+                                                width = if (isSel) 3.dp else 0.dp,
+                                                color = if (isSel) MaterialTheme.colorScheme.onBackground else Color.Transparent,
+                                                shape = RoundedCornerShape(12.dp)
+                                            )
+                                            .clickable { viewModel.updateTheme(themeMode, code) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (isSel) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(8.dp)
+                                                    .background(Color.White, CircleShape)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+
+                // AMOLED Black Toggle
+                Row(
+                    modifier = Modifier.fillMaxWidth().testTag("settings_amoled_black_row"),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = "AMOLED Black", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            text = "Pure black background in dark theme to save battery on OLED screens",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = amoledBlack,
+                        onCheckedChange = { checked ->
+                            viewModel.updateAmoledBlack(checked)
+                        },
+                        modifier = Modifier.testTag("settings_amoled_black_switch")
+                    )
                 }
             }
         }
@@ -286,6 +321,29 @@ fun SettingsScreen(
                                 viewModel.setAppLock(false, null)
                             }
                         }
+                    )
+                }
+
+                val showSavings by viewModel.showSavings.collectAsState()
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+
+                // Show/Hide Savings Calculation Row
+                Row(
+                    modifier = Modifier.fillMaxWidth().testTag("settings_show_savings_row"),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(text = "Calculate & Show Savings", style = MaterialTheme.typography.bodyMedium)
+                        Text(text = "Display savings based on your salary & expenses", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(
+                        checked = showSavings,
+                        onCheckedChange = { checked ->
+                            viewModel.updateShowSavings(checked)
+                        },
+                        modifier = Modifier.testTag("settings_show_savings_switch")
                     )
                 }
             }

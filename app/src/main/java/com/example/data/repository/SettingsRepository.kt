@@ -17,6 +17,8 @@ class SettingsRepository(context: Context) {
         private const val KEY_APP_LOCK_PIN = "app_lock_pin"
         private const val KEY_NOTIF_QUICK_ADD = "notif_quick_add"
         private const val KEY_NOTIF_DAILY_SUMMARY = "notif_daily_summary"
+        private const val KEY_SHOW_SAVINGS = "show_savings"
+        private const val KEY_AMOLED_BLACK = "amoled_black"
     }
 
     var profileName: String
@@ -54,4 +56,12 @@ class SettingsRepository(context: Context) {
     var notificationDailySummaryEnabled: Boolean
         get() = prefs.getBoolean(KEY_NOTIF_DAILY_SUMMARY, false)
         set(value) = prefs.edit().putBoolean(KEY_NOTIF_DAILY_SUMMARY, value).apply()
+
+    var showSavings: Boolean
+        get() = prefs.getBoolean(KEY_SHOW_SAVINGS, true)
+        set(value) = prefs.edit().putBoolean(KEY_SHOW_SAVINGS, value).apply()
+
+    var amoledBlack: Boolean
+        get() = prefs.getBoolean(KEY_AMOLED_BLACK, false)
+        set(value) = prefs.edit().putBoolean(KEY_AMOLED_BLACK, value).apply()
 }

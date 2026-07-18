@@ -226,7 +226,15 @@ fun TransactionsScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(bottom = 80.dp)
                     ) {
-                        items(filteredTransactions) { item ->
+                        items(
+                            items = filteredTransactions,
+                            key = { item ->
+                                when (item) {
+                                    is TransactionItem.ExpenseType -> "expense_${item.expense.id}"
+                                    is TransactionItem.IncomeType -> "income_${item.income.id}"
+                                }
+                            }
+                        ) { item ->
                             TransactionListItem(
                                 item = item,
                                 onDelete = {
@@ -234,7 +242,8 @@ fun TransactionsScreen(
                                         is TransactionItem.ExpenseType -> viewModel.deleteExpense(item.expense)
                                         is TransactionItem.IncomeType -> viewModel.deleteIncome(item.income)
                                     }
-                                }
+                                },
+                                modifier = Modifier.animateItem()
                             )
                         }
                     }
@@ -690,12 +699,13 @@ fun TransactionsScreen(
 @Composable
 fun TransactionListItem(
     item: TransactionItem,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val sdf = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
         shape = RoundedCornerShape(14.dp)
     ) {
