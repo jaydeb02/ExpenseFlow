@@ -2,6 +2,13 @@ package com.example.ui.screens
 
 import android.app.DatePickerDialog
 import android.content.Intent
+import android.content.Context
+import android.graphics.pdf.PdfDocument
+import android.graphics.Paint
+import android.graphics.Color as AndroidColor
+import androidx.core.content.FileProvider
+import java.io.File
+import java.io.FileOutputStream
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,6 +38,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.layout.layout
 import com.example.data.database.*
 import com.example.ui.viewmodel.GroupViewModel
@@ -108,23 +120,42 @@ fun GroupSplitScreen(
                         }
                     }
                 } else {
+                    val primaryColor = MaterialTheme.colorScheme.primary
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        items(groups) { grp ->
+                        items(
+                            items = groups,
+                            key = { grp -> grp.id }
+                        ) { grp ->
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .animateItem()
+                                    .border(
+                                        border = BorderStroke(1.2.dp, primaryColor.copy(alpha = 0.45f)),
+                                        shape = RoundedCornerShape(24.dp)
+                                    )
                                     .clickable { viewModel.selectGroup(grp.id) },
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
-                                shape = RoundedCornerShape(16.dp)
+                                colors = CardDefaults.cardColors(
+                                    containerColor = Color.Transparent
+                                ),
+                                shape = RoundedCornerShape(24.dp)
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .background(
+                                            brush = Brush.horizontalGradient(
+                                                colors = listOf(
+                                                    primaryColor.copy(alpha = 0.15f),
+                                                    primaryColor.copy(alpha = 0.02f)
+                                                )
+                                            )
+                                        )
                                         .padding(16.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
@@ -136,13 +167,13 @@ fun GroupSplitScreen(
                                         Box(
                                             modifier = Modifier
                                                 .size(46.dp)
-                                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f), CircleShape),
+                                                .background(primaryColor.copy(alpha = 0.12f), CircleShape),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Terrain,
                                                 contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
+                                                tint = primaryColor,
                                                 modifier = Modifier.size(24.dp)
                                             )
                                         }
@@ -170,9 +201,9 @@ fun GroupSplitScreen(
                             }
                         }
                     }
-                }
             }
         }
+    }
     } else {
         // ==================== SCREEN B: Group Details (Tabs & Particulars) ====================
         var groupDetailTab by remember { mutableStateOf("PARTICULARS") } // "PARTICULARS", "LEDGER", "SETTLEMENT"
@@ -282,10 +313,15 @@ fun GroupSplitScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                                 contentPadding = PaddingValues(bottom = 80.dp)
                             ) {
-                                items(activeParticulars) { part ->
+                                items(
+                                    items = activeParticulars,
+                                    key = { part -> part.particular.id }
+                                ) { part ->
                                     val totalPaid = part.payments.sumOf { it.amountPaid }
                                     Card(
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .animateItem(),
                                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)),
                                         shape = RoundedCornerShape(14.dp)
                                     ) {
@@ -364,9 +400,14 @@ fun GroupSplitScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                                 contentPadding = PaddingValues(bottom = 20.dp)
                             ) {
-                                items(ledger) { entry ->
+                                items(
+                                    items = ledger,
+                                    key = { entry -> "${entry.debtor.id}_${entry.creditor.id}_${entry.particularId}" }
+                                ) { entry ->
                                     Card(
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .animateItem(),
                                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)),
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
@@ -462,16 +503,42 @@ fun GroupSplitScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column {
-                                        Text(
-                                            text = bal.member.name,
-                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
-                                        )
-                                        Text(
-                                            text = "Paid ₹${String.format("%.0f", bal.totalPaid)} | Share ₹${String.format("%.0f", bal.totalBenefit)}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        IconButton(
+                                            onClick = {
+                                                generateAndSharePdfReceipt(
+                                                    context = context,
+                                                    groupName = activeGroup?.name ?: "Split Group",
+                                                    memberName = bal.member.name,
+                                                    paid = bal.totalPaid,
+                                                    benefit = bal.totalBenefit,
+                                                    netBalance = bal.netBalance
+                                                )
+                                            },
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.PictureAsPdf,
+                                                contentDescription = "PDF Receipt",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                        Column {
+                                            Text(
+                                                text = bal.member.name,
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
+                                            )
+                                            Text(
+                                                text = "Paid ₹${String.format("%.0f", bal.totalPaid)} | Share ₹${String.format("%.0f", bal.totalBenefit)}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                     }
                                     Text(
                                         text = when {
@@ -629,149 +696,276 @@ fun GroupSplitScreen(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    shape = RoundedCornerShape(24.dp)
+                        .padding(12.dp),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
                     Column(
                         modifier = Modifier
                             .padding(20.dp)
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
                             text = "Add Bill Split",
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        OutlinedTextField(
-                            value = name,
-                            onValueChange = { name = it },
-                            label = { Text("Bill Title") },
-                            placeholder = { Text("e.g., Cafe dinner, Taxi, Gas") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth().testTag("bill_title_input"),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-
-                        OutlinedTextField(
-                            value = totalAmount,
-                            onValueChange = { totalAmount = it },
-                            label = { Text("Total Amount (₹)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth().testTag("bill_amount_input"),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-
-                        OutlinedTextField(
-                            value = sdf.format(Date(date)),
-                            onValueChange = {},
-                            label = { Text("Date") },
-                            readOnly = true,
-                            trailingIcon = {
-                                IconButton(onClick = {
-                                    val cal = Calendar.getInstance()
-                                    cal.timeInMillis = date
-                                    DatePickerDialog(
-                                        context,
-                                        { _, year, month, dayOfMonth ->
-                                            val selectedCal = Calendar.getInstance()
-                                            selectedCal.set(year, month, dayOfMonth)
-                                            date = selectedCal.timeInMillis
-                                        },
-                                        cal.get(Calendar.YEAR),
-                                        cal.get(Calendar.MONTH),
-                                        cal.get(Calendar.DAY_OF_MONTH)
-                                    ).show()
-                                }) {
-                                    Icon(imageVector = Icons.Default.CalendarToday, contentDescription = "Pick Date")
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth().testTag("bill_date_picker"),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-
-                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-
-                        // 1. Who Paid? section
-                        Text(
-                            text = "1. Who Paid? (Enter amounts)",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                            color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.fillMaxWidth(),
-                            textAlign = TextAlign.Start
+                            textAlign = TextAlign.Center
                         )
 
-                        activeMembers.forEach { member ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(text = member.name, modifier = Modifier.weight(1.5f))
-                                OutlinedTextField(
-                                    value = paymentsMap[member.id] ?: "",
-                                    onValueChange = { paymentsMap[member.id] = it },
-                                    placeholder = { Text("₹0") },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    modifier = Modifier.weight(1f).height(50.dp),
-                                    shape = RoundedCornerShape(8.dp)
-                                )
-                            }
-                        }
-
-                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-
-                        // 2. Split with Whom? section
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        // Section 1: Bill Overview Card (Primary themed)
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(1.dp, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f), RoundedCornerShape(16.dp)),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.12f)),
+                            shape = RoundedCornerShape(16.dp)
                         ) {
-                            Text(
-                                text = "2. Split Benefit",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                            )
-                            // Toggle Split equally vs custom
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Split Equally", style = MaterialTheme.typography.labelSmall)
-                                Switch(
-                                    checked = splitEqually,
-                                    onCheckedChange = { splitEqually = it },
-                                    modifier = Modifier.scale(0.8f)
-                                )
-                            }
-                        }
-
-                        activeMembers.forEach { member ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.weight(1.5f)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Checkbox(
-                                        checked = benefitsSelection[member.id] ?: false,
-                                        onCheckedChange = { benefitsSelection[member.id] = it ?: false }
+                                    Icon(
+                                        imageVector = Icons.Default.Receipt,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
                                     )
-                                    Text(text = member.name)
+                                    Text(
+                                        text = "Bill Overview",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
                                 }
-                                if (!splitEqually) {
-                                    OutlinedTextField(
-                                        value = benefitsMap[member.id] ?: "",
-                                        onValueChange = { benefitsMap[member.id] = it },
-                                        placeholder = { Text("₹0") },
-                                        singleLine = true,
-                                        enabled = benefitsSelection[member.id] == true,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        modifier = Modifier.weight(1f).height(50.dp),
-                                        shape = RoundedCornerShape(8.dp)
+
+                                OutlinedTextField(
+                                    value = name,
+                                    onValueChange = { name = it },
+                                    label = { Text("Bill Title") },
+                                    placeholder = { Text("e.g., Cafe dinner, Taxi, Gas") },
+                                    leadingIcon = { Icon(imageVector = Icons.Default.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth().testTag("bill_title_input"),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+
+                                OutlinedTextField(
+                                    value = totalAmount,
+                                    onValueChange = { totalAmount = it },
+                                    label = { Text("Total Amount (₹)") },
+                                    leadingIcon = { 
+                                        Text(
+                                            text = "₹", 
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.primary
+                                        ) 
+                                    },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth().testTag("bill_amount_input"),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+
+                                OutlinedTextField(
+                                    value = description,
+                                    onValueChange = { description = it },
+                                    label = { Text("Description / Notes (Optional)") },
+                                    placeholder = { Text("e.g., split details or tags") },
+                                    leadingIcon = { Icon(imageVector = Icons.Default.Notes, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+
+                                OutlinedTextField(
+                                    value = sdf.format(Date(date)),
+                                    onValueChange = {},
+                                    label = { Text("Date") },
+                                    readOnly = true,
+                                    leadingIcon = { Icon(imageVector = Icons.Default.CalendarToday, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                                    trailingIcon = {
+                                        IconButton(onClick = {
+                                            val cal = Calendar.getInstance()
+                                            cal.timeInMillis = date
+                                            DatePickerDialog(
+                                                context,
+                                                { _, year, month, dayOfMonth ->
+                                                    val selectedCal = Calendar.getInstance()
+                                                    selectedCal.set(year, month, dayOfMonth)
+                                                    date = selectedCal.timeInMillis
+                                                },
+                                                cal.get(Calendar.YEAR),
+                                                cal.get(Calendar.MONTH),
+                                                cal.get(Calendar.DAY_OF_MONTH)
+                                            ).show()
+                                        }) {
+                                            Icon(imageVector = Icons.Default.Edit, contentDescription = "Pick Date", tint = MaterialTheme.colorScheme.primary)
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().testTag("bill_date_picker"),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                            }
+                        }
+
+                        // Section 2: Who Paid? (Secondary themed)
+                        val secondaryColor = MaterialTheme.colorScheme.secondary
+                        val secondaryContainerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.12f)
+                        val secondaryBorderColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)
+
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(1.dp, secondaryBorderColor, RoundedCornerShape(16.dp)),
+                            colors = CardDefaults.cardColors(containerColor = secondaryContainerColor),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Payment,
+                                        contentDescription = null,
+                                        tint = secondaryColor,
+                                        modifier = Modifier.size(20.dp)
                                     )
+                                    Text(
+                                        text = "1. Who Paid?",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = secondaryColor
+                                    )
+                                }
+
+                                activeMembers.forEach { member ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.weight(1.5f)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Person,
+                                                contentDescription = null,
+                                                tint = secondaryColor.copy(alpha = 0.6f),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text(
+                                                text = member.name, 
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                                            )
+                                        }
+                                        OutlinedTextField(
+                                            value = paymentsMap[member.id] ?: "",
+                                            onValueChange = { paymentsMap[member.id] = it },
+                                            placeholder = { Text("₹0") },
+                                            singleLine = true,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            modifier = Modifier.weight(1f).height(50.dp),
+                                            shape = RoundedCornerShape(8.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Section 3: Split Distributions (Tertiary themed)
+                        val tertiaryColor = MaterialTheme.colorScheme.tertiary
+                        val tertiaryContainerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.12f)
+                        val tertiaryBorderColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.4f)
+
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(1.dp, tertiaryBorderColor, RoundedCornerShape(16.dp)),
+                            colors = CardDefaults.cardColors(containerColor = tertiaryContainerColor),
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.AccountBalanceWallet,
+                                            contentDescription = null,
+                                            tint = tertiaryColor,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Text(
+                                            text = "2. Split Benefit",
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = tertiaryColor
+                                        )
+                                    }
+                                    // Toggle Split equally vs custom
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text("Equally", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                                        Switch(
+                                            checked = splitEqually,
+                                            onCheckedChange = { splitEqually = it },
+                                            modifier = Modifier.scale(0.85f)
+                                        )
+                                    }
+                                }
+
+                                activeMembers.forEach { member ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.weight(1.5f)
+                                        ) {
+                                            Checkbox(
+                                                checked = benefitsSelection[member.id] ?: false,
+                                                onCheckedChange = { benefitsSelection[member.id] = it ?: false }
+                                            )
+                                            Text(
+                                                text = member.name,
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                                            )
+                                        }
+                                        if (!splitEqually) {
+                                            OutlinedTextField(
+                                                value = benefitsMap[member.id] ?: "",
+                                                onValueChange = { benefitsMap[member.id] = it },
+                                                placeholder = { Text("₹0") },
+                                                singleLine = true,
+                                                enabled = benefitsSelection[member.id] == true,
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                                modifier = Modifier.weight(1f).height(50.dp),
+                                                shape = RoundedCornerShape(8.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -783,11 +977,11 @@ fun GroupSplitScreen(
 
                         val numSelectedBeneficiaries = benefitsSelection.values.count { it }
                         
+                        val benefitSum = benefitsMap.filter { benefitsSelection[it.key] == true }.values.sumOf { it.toDoubleOrNull() ?: 0.0 }
                         val matchedBenefitMath = if (splitEqually) {
                             numSelectedBeneficiaries > 0
                         } else {
-                            val benefitSum = benefitsMap.filter { benefitsSelection[it.key] == true }.values.sumOf { it.toDoubleOrNull() ?: 0.0 }
-                            Math.abs(totalBill - benefitSum) < 0.05
+                            numSelectedBeneficiaries > 0 && benefitSum > 0
                         }
 
                         val isValid = name.isNotBlank() && totalBill > 0 && matchedPayerMath && matchedBenefitMath
@@ -795,8 +989,20 @@ fun GroupSplitScreen(
                         if (totalBill > 0 && !matchedPayerMath) {
                             Text(
                                 text = "Total paid (₹$paidSum) must equal Bill amount (₹$totalBill)",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.error
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+
+                        if (!splitEqually && totalBill > 0 && Math.abs(totalBill - benefitSum) > 0.05) {
+                            Text(
+                                text = "Total benefit (₹$benefitSum) differs from Bill amount (₹$totalBill)",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.Center
                             )
                         }
 
@@ -809,9 +1015,9 @@ fun GroupSplitScreen(
                             OutlinedButton(
                                 onClick = { showAddParticularDialog = false },
                                 modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp)
+                                shape = RoundedCornerShape(14.dp)
                             ) {
-                                Text("Cancel")
+                                Text("Cancel", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                             }
                             Button(
                                 onClick = {
@@ -856,9 +1062,9 @@ fun GroupSplitScreen(
                                 },
                                 enabled = isValid,
                                 modifier = Modifier.weight(1f).testTag("save_particular_button"),
-                                shape = RoundedCornerShape(12.dp)
+                                shape = RoundedCornerShape(14.dp)
                             ) {
-                                Text("Save Split")
+                                Text("Save Split", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                             }
                         }
                     }
@@ -879,127 +1085,209 @@ fun GroupSplitScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                shape = RoundedCornerShape(24.dp)
+                    .padding(12.dp),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Column(
                     modifier = Modifier
                         .padding(20.dp)
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
                         text = "Create Splitting Group",
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    OutlinedTextField(
-                        value = groupName,
-                        onValueChange = { groupName = it },
-                        label = { Text("Group Name") },
-                        placeholder = { Text("e.g., Goa Trip, Roommates") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testTag("group_name_input"),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-
-                    OutlinedTextField(
-                        value = sdfGroup.format(Date(groupDate)),
-                        onValueChange = {},
-                        label = { Text("Group Creation Date") },
-                        readOnly = true,
-                        trailingIcon = {
-                            IconButton(onClick = {
-                                val cal = Calendar.getInstance()
-                                cal.timeInMillis = groupDate
-                                DatePickerDialog(
-                                    context,
-                                    { _, year, month, dayOfMonth ->
-                                        val selectedCal = Calendar.getInstance()
-                                        selectedCal.set(year, month, dayOfMonth)
-                                        groupDate = selectedCal.timeInMillis
-                                    },
-                                    cal.get(Calendar.YEAR),
-                                    cal.get(Calendar.MONTH),
-                                    cal.get(Calendar.DAY_OF_MONTH)
-                                ).show()
-                            }) {
-                                Icon(imageVector = Icons.Default.CalendarToday, contentDescription = "Pick Date")
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().testTag("group_date_picker"),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-
-                    // Add members dynamic form
-                    Text(
-                        text = "Add Group Members",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Start
+                        textAlign = TextAlign.Center
                     )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    // Section 1: Group Basics Card (Primary themed)
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f), RoundedCornerShape(16.dp)),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.12f)),
+                        shape = RoundedCornerShape(16.dp)
                     ) {
-                        OutlinedTextField(
-                            value = currentMemberInput,
-                            onValueChange = { currentMemberInput = it },
-                            placeholder = { Text("Member's Name") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f).testTag("member_name_input"),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        Button(
-                            onClick = {
-                                if (currentMemberInput.isNotBlank()) {
-                                    memberNames.add(currentMemberInput.trim())
-                                    currentMemberInput = ""
-                                }
-                            },
-                            enabled = currentMemberInput.isNotBlank(),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.testTag("add_member_button")
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("Add")
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Groups,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = "Group Metadata",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+
+                            // Group Name text field
+                            OutlinedTextField(
+                                value = groupName,
+                                onValueChange = { groupName = it },
+                                label = { Text("Group Name") },
+                                placeholder = { Text("e.g., Goa Trip, Roommates") },
+                                leadingIcon = { Icon(imageVector = Icons.Default.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().testTag("group_name_input"),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+
+                            // Group Date selector
+                            OutlinedTextField(
+                                value = sdfGroup.format(Date(groupDate)),
+                                onValueChange = {},
+                                label = { Text("Group Creation Date") },
+                                readOnly = true,
+                                leadingIcon = { Icon(imageVector = Icons.Default.CalendarToday, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                                trailingIcon = {
+                                    IconButton(onClick = {
+                                        val cal = Calendar.getInstance()
+                                        cal.timeInMillis = groupDate
+                                        DatePickerDialog(
+                                            context,
+                                            { _, year, month, dayOfMonth ->
+                                                val selectedCal = Calendar.getInstance()
+                                                selectedCal.set(year, month, dayOfMonth)
+                                                groupDate = selectedCal.timeInMillis
+                                            },
+                                            cal.get(Calendar.YEAR),
+                                            cal.get(Calendar.MONTH),
+                                            cal.get(Calendar.DAY_OF_MONTH)
+                                        ).show()
+                                    }) {
+                                        Icon(imageVector = Icons.Default.Edit, contentDescription = "Pick Date", tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth().testTag("group_date_picker"),
+                                shape = RoundedCornerShape(12.dp)
+                            )
                         }
                     }
 
-                    // Display added members list
-                    if (memberNames.isNotEmpty()) {
+                    // Section 2: Member Addition Card (Secondary themed)
+                    val secondaryColor = MaterialTheme.colorScheme.secondary
+                    val secondaryContainerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.12f)
+                    val secondaryBorderColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)
+
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, secondaryBorderColor, RoundedCornerShape(16.dp)),
+                        colors = CardDefaults.cardColors(containerColor = secondaryContainerColor),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
                         Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            memberNames.forEachIndexed { idx, name ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Person,
+                                    contentDescription = null,
+                                    tint = secondaryColor,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = "Manage Members",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = secondaryColor
+                                )
+                            }
+
+                            // Input row
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = currentMemberInput,
+                                    onValueChange = { currentMemberInput = it },
+                                    placeholder = { Text("Name") },
+                                    leadingIcon = { Icon(imageVector = Icons.Default.Person, contentDescription = null, tint = secondaryColor) },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f).testTag("member_name_input"),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                Button(
+                                    onClick = {
+                                        if (currentMemberInput.isNotBlank()) {
+                                            memberNames.add(currentMemberInput.trim())
+                                            currentMemberInput = ""
+                                        }
+                                    },
+                                    enabled = currentMemberInput.isNotBlank(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = secondaryColor),
+                                    modifier = Modifier.testTag("add_member_button")
                                 ) {
-                                    Text(text = name, style = MaterialTheme.typography.bodyMedium)
-                                    IconButton(
-                                        onClick = { memberNames.removeAt(idx) },
-                                        modifier = Modifier.size(24.dp)
-                                    ) {
-                                        Icon(imageVector = Icons.Default.Close, contentDescription = "Remove", modifier = Modifier.size(16.dp))
+                                    Text("Add", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                                }
+                            }
+
+                            // Display added members list with visual status rows
+                            if (memberNames.isNotEmpty()) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "Current Members (${memberNames.size}):",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    memberNames.forEachIndexed { idx, name ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                                                .border(1.dp, MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = name, 
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                            )
+                                            IconButton(
+                                                onClick = { memberNames.removeAt(idx) },
+                                                modifier = Modifier.size(24.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Close, 
+                                                    contentDescription = "Remove", 
+                                                    tint = MaterialTheme.colorScheme.error,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
+                    // Buttons Layout
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -1007,9 +1295,9 @@ fun GroupSplitScreen(
                         OutlinedButton(
                             onClick = { showCreateGroupDialog = false },
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(14.dp)
                         ) {
-                            Text("Cancel")
+                            Text("Cancel", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                         }
                         Button(
                             onClick = {
@@ -1020,9 +1308,10 @@ fun GroupSplitScreen(
                             },
                             enabled = groupName.isNotBlank() && memberNames.isNotEmpty(),
                             modifier = Modifier.weight(1f).testTag("save_group_button"),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                         ) {
-                            Text("Create")
+                            Text("Create", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                         }
                     }
                 }
@@ -1043,3 +1332,131 @@ fun Modifier.scale(scale: Float): Modifier = this.then(
         }
     }
 )
+
+fun generateAndSharePdfReceipt(
+    context: Context,
+    groupName: String,
+    memberName: String,
+    paid: Double,
+    benefit: Double,
+    netBalance: Double
+) {
+    val pdfDocument = PdfDocument()
+    val pageInfo = PdfDocument.PageInfo.Builder(450, 600, 1).create()
+    val page = pdfDocument.startPage(pageInfo)
+    val canvas = page.canvas
+    val paint = Paint()
+
+    // Background Color
+    paint.color = AndroidColor.WHITE
+    canvas.drawRect(0f, 0f, 450f, 600f, paint)
+
+    // Main Header Accent Block
+    paint.color = AndroidColor.parseColor("#006C4C") // Dark green/teal brand accent color
+    canvas.drawRect(0f, 0f, 450f, 110f, paint)
+
+    // Title text inside header
+    paint.color = AndroidColor.WHITE
+    paint.textSize = 20f
+    paint.isFakeBoldText = true
+    canvas.drawText("EXPENSEFLOW", 25f, 50f, paint)
+
+    paint.textSize = 13f
+    paint.isFakeBoldText = false
+    canvas.drawText("MEMBER SETTLEMENT RECEIPT", 25f, 80f, paint)
+
+    // Decorative line or box under header
+    paint.color = AndroidColor.parseColor("#E0E0E0")
+    canvas.drawRect(20f, 130f, 430f, 132f, paint)
+
+    // Info Sections
+    paint.color = AndroidColor.parseColor("#333333")
+    paint.textSize = 14f
+    paint.isFakeBoldText = true
+    canvas.drawText("Group Name:", 25f, 170f, paint)
+    paint.isFakeBoldText = false
+    canvas.drawText(groupName, 170f, 170f, paint)
+
+    paint.isFakeBoldText = true
+    canvas.drawText("Member Name:", 25f, 210f, paint)
+    paint.isFakeBoldText = false
+    canvas.drawText(memberName, 170f, 210f, paint)
+
+    // Subtle divider
+    paint.color = AndroidColor.parseColor("#EEEEEE")
+    canvas.drawRect(20f, 240f, 430f, 241f, paint)
+
+    // Financial Standings Detail Box
+    paint.color = AndroidColor.parseColor("#F7F9FA")
+    canvas.drawRect(20f, 260f, 430f, 420f, paint)
+
+    paint.color = AndroidColor.parseColor("#333333")
+    paint.textSize = 14f
+    paint.isFakeBoldText = false
+    canvas.drawText("Total Amount Paid:", 40f, 300f, paint)
+    paint.isFakeBoldText = true
+    canvas.drawText("₹${String.format("%,.2f", paid)}", 280f, 300f, paint)
+
+    paint.isFakeBoldText = false
+    canvas.drawText("Your Expense Share:", 40f, 340f, paint)
+    paint.isFakeBoldText = true
+    canvas.drawText("₹${String.format("%,.2f", benefit)}", 280f, 340f, paint)
+
+    // Internal divider
+    paint.color = AndroidColor.parseColor("#E0E0E0")
+    canvas.drawRect(35f, 370f, 415f, 371f, paint)
+
+    // Net Standing
+    paint.color = AndroidColor.parseColor("#333333")
+    paint.textSize = 15f
+    paint.isFakeBoldText = true
+    canvas.drawText("Net Standing:", 40f, 400f, paint)
+
+    val (standingText, colorHex) = when {
+        netBalance > 0.01 -> "Gets back ₹${String.format("%,.2f", netBalance)}" to "#006C4C" // Primary color green
+        netBalance < -0.01 -> "Owes ₹${String.format("%,.2f", Math.abs(netBalance))}" to "#B00020" // Error red
+        else -> "Perfectly Settled" to "#4A4A4A" // Medium gray
+    }
+    paint.color = AndroidColor.parseColor(colorHex)
+    canvas.drawText(standingText, 220f, 400f, paint)
+
+    // Receipt Footer
+    paint.color = AndroidColor.parseColor("#777777")
+    paint.textSize = 11f
+    paint.isFakeBoldText = false
+    canvas.drawText("Generated on ${SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date())}", 25f, 460f, paint)
+    canvas.drawText("This is an automatically generated receipt from ExpenseFlow.", 25f, 485f, paint)
+
+    // Subtle aesthetic barcode or bottom pattern to look professional
+    paint.color = AndroidColor.parseColor("#CCCCCC")
+    for (i in 0..12) {
+        val barWidth = if (i % 3 == 0) 6f else if (i % 2 == 0) 3f else 2f
+        val startX = 25f + (i * 12)
+        canvas.drawRect(startX, 520f, startX + barWidth, 550f, paint)
+    }
+    paint.textSize = 9f
+    canvas.drawText("*EF-${memberName.hashCode().let { Math.abs(it) }}*", 200f, 540f, paint)
+
+    pdfDocument.finishPage(page)
+
+    try {
+        val cachePath = File(context.cacheDir, "receipts")
+        cachePath.mkdirs()
+        val file = File(cachePath, "${memberName.replace(" ", "_")}_Receipt.pdf")
+        val fileOutputStream = FileOutputStream(file)
+        pdfDocument.writeTo(fileOutputStream)
+        pdfDocument.close()
+        fileOutputStream.close()
+
+        // Share PDF
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(shareIntent, "Share Member PDF Receipt"))
+    } catch (e: Exception) {
+        e.printStackTrace()
+    }
+}

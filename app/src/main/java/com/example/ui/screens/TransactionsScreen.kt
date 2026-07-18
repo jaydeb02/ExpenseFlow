@@ -16,6 +16,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,6 +31,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.BorderStroke
 import com.example.data.database.Category
 import com.example.data.database.Expense
 import com.example.data.database.IncomeEntry
@@ -179,17 +185,21 @@ fun TransactionsScreen(
             if (activeTab == "CATEGORIES") {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 80.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 80.dp)
                 ) {
-                    items(categories) { cat ->
+                    items(
+                        items = categories,
+                        key = { cat -> cat.id }
+                    ) { cat ->
                         CategoryListItem(
                             category = cat,
                             onEdit = {
                                 editingCategory = cat
                                 showCategoryDialog = true
                             },
-                            onDelete = { viewModel.deleteCategory(cat) }
+                            onDelete = { viewModel.deleteCategory(cat) },
+                            modifier = Modifier.animateItem()
                         )
                     }
                 }
@@ -275,8 +285,9 @@ fun TransactionsScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                shape = RoundedCornerShape(24.dp)
+                    .padding(12.dp),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Column(
                     modifier = Modifier
@@ -287,216 +298,400 @@ fun TransactionsScreen(
                 ) {
                     Text(
                         text = "Add Transaction",
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Start
+                        textAlign = TextAlign.Center
                     )
 
-                    // Type Toggle Buttons
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        Button(
-                            onClick = { isExpense = true },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isExpense) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = if (isExpense) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                            ),
-                            shape = RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp, topEnd = 0.dp, bottomEnd = 0.dp)
-                        ) {
-                            Text("Expense")
-                        }
-                        Button(
-                            onClick = { isExpense = false },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (!isExpense) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = if (!isExpense) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                            ),
-                            shape = RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp, topStart = 0.dp, bottomStart = 0.dp)
-                        ) {
-                            Text("Income")
+                    // Type Toggle Buttons with dynamic backgrounds and vibrant states
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .padding(4.dp)
+                    ) {
+                        val isExpenseOptions = listOf(true to "Expense", false to "Income")
+                        isExpenseOptions.forEach { (option, label) ->
+                            val isSel = isExpense == option
+                            val bgSelectedColor = if (option) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                            val bgUnselectedColor = Color.Transparent
+                            val contentSelectedColor = if (option) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary
+                            val contentUnselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
+
+                            val bgColor by animateColorAsState(if (isSel) bgSelectedColor else bgUnselectedColor, label = "bg")
+                            val textColor by animateColorAsState(if (isSel) contentSelectedColor else contentUnselectedColor, label = "text")
+
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(bgColor)
+                                    .clickable { isExpense = option },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = textColor,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                         }
                     }
 
-                    // Shared: Amount
-                    OutlinedTextField(
-                        value = amount,
-                        onValueChange = { amount = it },
-                        label = { Text("Amount (₹)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testTag("transaction_amount_input"),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-
-                    // Shared: Date Picker row
-                    OutlinedTextField(
-                        value = sdf.format(Date(date)),
-                        onValueChange = {},
-                        label = { Text("Date") },
-                        readOnly = true,
-                        trailingIcon = {
-                            IconButton(onClick = {
-                                val cal = Calendar.getInstance()
-                                DatePickerDialog(
-                                    context,
-                                    { _, year, month, dayOfMonth ->
-                                        val selectedCal = Calendar.getInstance()
-                                        selectedCal.set(year, month, dayOfMonth)
-                                        date = selectedCal.timeInMillis
-                                    },
-                                    cal.get(Calendar.YEAR),
-                                    cal.get(Calendar.MONTH),
-                                    cal.get(Calendar.DAY_OF_MONTH)
-                                ).show()
-                            }) {
-                                Icon(imageVector = Icons.Default.CalendarToday, contentDescription = "Pick Date")
+                    // Section 1: Basic Information Card (Primary colors)
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f), RoundedCornerShape(16.dp)),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.12f)),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Payments,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = "Basic Details",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
                             }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    )
 
-                    if (isExpense) {
-                        // Expense category Dropdown select
-                        var expandedCat by remember { mutableStateOf(false) }
-                        Box(modifier = Modifier.fillMaxWidth()) {
+                            // Shared: Amount field with Rupee leading prefix
                             OutlinedTextField(
-                                value = selectedCategory?.name ?: "Miscellaneous",
+                                value = amount,
+                                onValueChange = { amount = it },
+                                label = { Text("Amount") },
+                                leadingIcon = { 
+                                    Text(
+                                        text = "₹", 
+                                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = MaterialTheme.colorScheme.primary
+                                    ) 
+                                },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().testTag("transaction_amount_input"),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+
+                            // Shared: Date Picker row with Calendar icon
+                            OutlinedTextField(
+                                value = sdf.format(Date(date)),
                                 onValueChange = {},
-                                label = { Text("Category") },
+                                label = { Text("Date") },
                                 readOnly = true,
+                                leadingIcon = { 
+                                    Icon(
+                                        imageVector = Icons.Default.CalendarToday, 
+                                        contentDescription = null, 
+                                        tint = MaterialTheme.colorScheme.primary
+                                    ) 
+                                },
                                 trailingIcon = {
-                                    IconButton(onClick = { expandedCat = true }) {
-                                        Icon(imageVector = Icons.Default.ArrowDropDown, contentDescription = null)
+                                    IconButton(onClick = {
+                                        val cal = Calendar.getInstance()
+                                        DatePickerDialog(
+                                            context,
+                                            { _, year, month, dayOfMonth ->
+                                                val selectedCal = Calendar.getInstance()
+                                                selectedCal.set(year, month, dayOfMonth)
+                                                date = selectedCal.timeInMillis
+                                            },
+                                            cal.get(Calendar.YEAR),
+                                            cal.get(Calendar.MONTH),
+                                            cal.get(Calendar.DAY_OF_MONTH)
+                                        ).show()
+                                    }) {
+                                        Icon(
+                                            imageVector = Icons.Default.Edit, 
+                                            contentDescription = "Pick Date",
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp)
                             )
-                            DropdownMenu(
-                                expanded = expandedCat,
-                                onDismissRequest = { expandedCat = false },
-                                modifier = Modifier.fillMaxWidth(0.8f)
-                            ) {
-                                categories.forEach { cat ->
-                                    DropdownMenuItem(
-                                        text = { Text(cat.name) },
-                                        onClick = {
-                                            selectedCategory = cat
-                                            expandedCat = false
-                                        }
-                                    )
-                                }
-                            }
                         }
+                    }
 
-                        // Payee name
-                        OutlinedTextField(
-                            value = payeeName,
-                            onValueChange = { payeeName = it },
-                            label = { Text("Payee / Store name") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth().testTag("transaction_payee_input"),
-                            shape = RoundedCornerShape(12.dp)
-                        )
+                    // Section 2: Categorization & Source Card (Secondary colors)
+                    val secondaryContainerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.12f)
+                    val secondaryBorderColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)
+                    val secondaryColor = MaterialTheme.colorScheme.secondary
 
-                        // Payment mode Selector Buttons
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = "Payment Mode",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, secondaryBorderColor, RoundedCornerShape(16.dp)),
+                        colors = CardDefaults.cardColors(containerColor = secondaryContainerColor),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                val modes = listOf("UPI", "Cash", "Card", "Other")
-                                modes.forEach { mode ->
-                                    val isSel = paymentMode == mode
-                                    Button(
-                                        onClick = { paymentMode = mode },
-                                        modifier = Modifier.weight(1f),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = if (isSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                            contentColor = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                                        ),
-                                        shape = RoundedCornerShape(8.dp),
-                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(text = mode, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                                    }
-                                }
-                            }
-                        }
-
-                        // Expense note
-                        OutlinedTextField(
-                            value = expenseNote,
-                            onValueChange = { expenseNote = it },
-                            label = { Text("Note (Optional)") },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                    } else {
-                        // Income fields: Type
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = "Income Type",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                val types = listOf("SALARY", "OTHER")
-                                types.forEach { type ->
-                                    val isSel = incomeType == type
-                                    Button(
-                                        onClick = { incomeType = type },
-                                        modifier = Modifier.weight(1f),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = if (isSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                            contentColor = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                                        ),
-                                        shape = RoundedCornerShape(8.dp)
+                                Icon(
+                                    imageVector = Icons.Default.Receipt,
+                                    contentDescription = null,
+                                    tint = secondaryColor,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = if (isExpense) "Category & Merchant" else "Income Classification",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = secondaryColor
+                                )
+                            }
+
+                            if (isExpense) {
+                                // Expense category Dropdown select with visual color indicator
+                                var expandedCat by remember { mutableStateOf(false) }
+                                Box(modifier = Modifier.fillMaxWidth()) {
+                                    OutlinedTextField(
+                                        value = selectedCategory?.name ?: "Miscellaneous",
+                                        onValueChange = {},
+                                        label = { Text("Category") },
+                                        readOnly = true,
+                                        leadingIcon = {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(16.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color(android.graphics.Color.parseColor(selectedCategory?.color ?: "#FF9E80")))
+                                            )
+                                        },
+                                        trailingIcon = {
+                                            IconButton(onClick = { expandedCat = true }) {
+                                                Icon(imageVector = Icons.Default.ArrowDropDown, contentDescription = null, tint = secondaryColor)
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp)
+                                    )
+                                    DropdownMenu(
+                                        expanded = expandedCat,
+                                        onDismissRequest = { expandedCat = false },
+                                        modifier = Modifier.fillMaxWidth(0.8f)
                                     ) {
-                                        Text(
-                                            text = if (type == "SALARY") "Salary" else "Other Income",
-                                            fontSize = 12.sp
-                                        )
+                                        categories.forEach { cat ->
+                                            DropdownMenuItem(
+                                                leadingIcon = {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(12.dp)
+                                                            .clip(CircleShape)
+                                                            .background(Color(android.graphics.Color.parseColor(cat.color)))
+                                                    )
+                                                },
+                                                text = { Text(cat.name) },
+                                                onClick = {
+                                                    selectedCategory = cat
+                                                    expandedCat = false
+                                                }
+                                            )
+                                        }
                                     }
                                 }
+
+                                // Payee name
+                                OutlinedTextField(
+                                    value = payeeName,
+                                    onValueChange = { payeeName = it },
+                                    label = { Text("Payee / Store name") },
+                                    leadingIcon = { Icon(imageVector = Icons.Default.Person, contentDescription = null, tint = secondaryColor) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth().testTag("transaction_payee_input"),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                            } else {
+                                // Income fields: Type Selector
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = "Income Type",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                            .padding(4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        val types = listOf("SALARY" to "Salary", "OTHER" to "Other Income")
+                                        types.forEach { (type, label) ->
+                                            val isSel = incomeType == type
+                                            val bgSelectedColor = MaterialTheme.colorScheme.secondaryContainer
+                                            val bgUnselectedColor = Color.Transparent
+                                            val contentSelectedColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                            val contentUnselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
+
+                                            val bgColor by animateColorAsState(if (isSel) bgSelectedColor else bgUnselectedColor, label = "bg_type")
+                                            val textColor by animateColorAsState(if (isSel) contentSelectedColor else contentUnselectedColor, label = "text_type")
+
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(40.dp)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(bgColor)
+                                                    .clickable { incomeType = type },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = label,
+                                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = textColor,
+                                                    textAlign = TextAlign.Center
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Income source
+                                OutlinedTextField(
+                                    value = incomeSource,
+                                    onValueChange = { incomeSource = it },
+                                    label = { Text("Source (From whom/where)") },
+                                    leadingIcon = { Icon(imageVector = Icons.Default.Person, contentDescription = null, tint = secondaryColor) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
                             }
                         }
+                    }
 
-                        // Income source
-                        OutlinedTextField(
-                            value = incomeSource,
-                            onValueChange = { incomeSource = it },
-                            label = { Text("Source (From whom/where)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
-                        )
+                    // Section 3: Extra Info / Mode Card (Tertiary colors)
+                    val tertiaryContainerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.12f)
+                    val tertiaryBorderColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.4f)
+                    val tertiaryColor = MaterialTheme.colorScheme.tertiary
 
-                        // Income notes/reason
-                        OutlinedTextField(
-                            value = incomeReason,
-                            onValueChange = { incomeReason = it },
-                            label = { Text("Reason / Note (Optional)") },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
-                        )
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, tertiaryBorderColor, RoundedCornerShape(16.dp)),
+                        colors = CardDefaults.cardColors(containerColor = tertiaryContainerColor),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = null,
+                                    tint = tertiaryColor,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = "Payment Method & Notes",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = tertiaryColor
+                                )
+                            }
+
+                            if (isExpense) {
+                                // Payment mode Selector Buttons with dynamic animated indicator
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = "Payment Mode",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                            .padding(4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        val modes = listOf("UPI", "Cash", "Card", "Other")
+                                        modes.forEach { mode ->
+                                            val isSel = paymentMode == mode
+                                            val bgSelectedColor = MaterialTheme.colorScheme.tertiaryContainer
+                                            val bgUnselectedColor = Color.Transparent
+                                            val contentSelectedColor = MaterialTheme.colorScheme.onTertiaryContainer
+                                            val contentUnselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
+
+                                            val bgColor by animateColorAsState(if (isSel) bgSelectedColor else bgUnselectedColor, label = "bg_mode")
+                                            val textColor by animateColorAsState(if (isSel) contentSelectedColor else contentUnselectedColor, label = "text_mode")
+
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(36.dp)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(bgColor)
+                                                    .clickable { paymentMode = mode },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = mode,
+                                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = textColor,
+                                                    textAlign = TextAlign.Center
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Expense note
+                                OutlinedTextField(
+                                    value = expenseNote,
+                                    onValueChange = { expenseNote = it },
+                                    label = { Text("Note (Optional)") },
+                                    leadingIcon = { Icon(imageVector = Icons.Default.Edit, contentDescription = null, tint = tertiaryColor) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                            } else {
+                                // Income notes/reason
+                                OutlinedTextField(
+                                    value = incomeReason,
+                                    onValueChange = { incomeReason = it },
+                                    label = { Text("Reason / Note (Optional)") },
+                                    leadingIcon = { Icon(imageVector = Icons.Default.Edit, contentDescription = null, tint = tertiaryColor) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Buttons
+                    // Buttons Layout
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -504,9 +699,9 @@ fun TransactionsScreen(
                         OutlinedButton(
                             onClick = { showAddDialog = false },
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(14.dp)
                         ) {
-                            Text("Cancel")
+                            Text("Cancel", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                         }
                         Button(
                             onClick = {
@@ -535,9 +730,13 @@ fun TransactionsScreen(
                             },
                             enabled = amount.toDoubleOrNull() != null && amount.toDouble() > 0 && if (isExpense) payeeName.isNotBlank() else incomeSource.isNotBlank(),
                             modifier = Modifier.weight(1f).testTag("save_transaction_button"),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isExpense) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                contentColor = if (isExpense) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary
+                            )
                         ) {
-                            Text("Save")
+                            Text("Save", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                         }
                     }
                 }
@@ -556,8 +755,9 @@ fun TransactionsScreen(
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                shape = RoundedCornerShape(24.dp)
+                    .padding(12.dp),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Column(
                     modifier = Modifier
@@ -568,88 +768,163 @@ fun TransactionsScreen(
                 ) {
                     Text(
                         text = if (isEdit) "Edit Category" else "Add Category",
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    OutlinedTextField(
-                        value = catName,
-                        onValueChange = { catName = it },
-                        label = { Text("Category Name") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testTag("category_name_input"),
-                        shape = RoundedCornerShape(12.dp),
-                        readOnly = editingCategory?.isDefault == true // Default "Miscellaneous" name cannot be changed
-                    )
-
-                    OutlinedTextField(
-                        value = catLimit,
-                        onValueChange = { catLimit = it },
-                        label = { Text("Monthly Spending Limit (Optional)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        placeholder = { Text("e.g., 5000 (No cap if empty)") },
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
+                        textAlign = TextAlign.Center
                     )
 
-                    // Color swatches selector
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = "Accent Color",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        // Grid layout (4 columns x 3 rows)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                    // Section 1: Category Settings Card (Primary themed)
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f), RoundedCornerShape(16.dp)),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.12f)),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            for (i in 0 until 6) {
-                                val swatch = colorSwatches[i]
-                                val isSel = selectedColor == swatch
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(android.graphics.Color.parseColor(swatch)))
-                                        .border(
-                                            width = if (isSel) 2.dp else 0.dp,
-                                            color = if (isSel) MaterialTheme.colorScheme.onBackground else Color.Transparent,
-                                            shape = CircleShape
-                                        )
-                                        .clickable { selectedColor = swatch }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Receipt,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = "Category Details",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
+
+                            // Category Name field with label icon
+                            OutlinedTextField(
+                                value = catName,
+                                onValueChange = { catName = it },
+                                label = { Text("Category Name") },
+                                leadingIcon = { Icon(imageVector = Icons.Default.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().testTag("category_name_input"),
+                                shape = RoundedCornerShape(12.dp),
+                                readOnly = editingCategory?.isDefault == true
+                            )
+
+                            // Spending limit field with Rupee icon
+                            OutlinedTextField(
+                                value = catLimit,
+                                onValueChange = { catLimit = it },
+                                label = { Text("Monthly Spending Limit (Optional)") },
+                                leadingIcon = { 
+                                    Text(
+                                        text = "₹", 
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.primary
+                                    ) 
+                                },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                placeholder = { Text("e.g., 5000 (No cap if empty)") },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp)
+                            )
                         }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                    }
+
+                    // Section 2: Accent Color Picker Card (Secondary themed)
+                    val secondaryColor = MaterialTheme.colorScheme.secondary
+                    val secondaryContainerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.12f)
+                    val secondaryBorderColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)
+
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, secondaryBorderColor, RoundedCornerShape(16.dp)),
+                        colors = CardDefaults.cardColors(containerColor = secondaryContainerColor),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            for (i in 6 until 12) {
-                                val swatch = colorSwatches[i]
-                                val isSel = selectedColor == swatch
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(36.dp)
+                                        .size(16.dp)
                                         .clip(CircleShape)
-                                        .background(Color(android.graphics.Color.parseColor(swatch)))
-                                        .border(
-                                            width = if (isSel) 2.dp else 0.dp,
-                                            color = if (isSel) MaterialTheme.colorScheme.onBackground else Color.Transparent,
-                                            shape = CircleShape
-                                        )
-                                        .clickable { selectedColor = swatch }
+                                        .background(Color(android.graphics.Color.parseColor(selectedColor)))
                                 )
+                                Text(
+                                    text = "Visual Accent & Colors",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = secondaryColor
+                                )
+                            }
+
+                            Text(
+                                text = "Select a custom card & tag swatch:",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            // Color swatches selector (Grid layout: 4 columns x 3 rows)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                for (i in 0 until 6) {
+                                    val swatch = colorSwatches[i]
+                                    val isSel = selectedColor == swatch
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(android.graphics.Color.parseColor(swatch)))
+                                            .border(
+                                                width = if (isSel) 3.dp else 0.dp,
+                                                color = if (isSel) MaterialTheme.colorScheme.onBackground else Color.Transparent,
+                                                shape = CircleShape
+                                            )
+                                            .clickable { selectedColor = swatch }
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                for (i in 6 until 12) {
+                                    val swatch = colorSwatches[i]
+                                    val isSel = selectedColor == swatch
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(android.graphics.Color.parseColor(swatch)))
+                                            .border(
+                                                width = if (isSel) 3.dp else 0.dp,
+                                                color = if (isSel) MaterialTheme.colorScheme.onBackground else Color.Transparent,
+                                                shape = CircleShape
+                                            )
+                                            .clickable { selectedColor = swatch }
+                                    )
+                                }
                             }
                         }
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Buttons
+                    // Buttons Layout
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -657,9 +932,9 @@ fun TransactionsScreen(
                         OutlinedButton(
                             onClick = { showCategoryDialog = false },
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(14.dp)
                         ) {
-                            Text("Cancel")
+                            Text("Cancel", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                         }
                         Button(
                             onClick = {
@@ -685,9 +960,13 @@ fun TransactionsScreen(
                             },
                             enabled = catName.isNotBlank(),
                             modifier = Modifier.weight(1f).testTag("save_category_button"),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(android.graphics.Color.parseColor(selectedColor)),
+                                contentColor = Color.White
+                            )
                         ) {
-                            Text("Save")
+                            Text("Save", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                         }
                     }
                 }
@@ -827,16 +1106,39 @@ fun TransactionListItem(
 fun CategoryListItem(
     category: Category,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
+    val parsedColor = remember(category.color) {
+        try {
+            Color(android.graphics.Color.parseColor(category.color))
+        } catch (e: Exception) {
+            Color.Gray
+        }
+    }
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
-        shape = RoundedCornerShape(14.dp)
+        modifier = modifier
+            .fillMaxWidth()
+            .border(
+                border = BorderStroke(1.2.dp, parsedColor.copy(alpha = 0.45f)),
+                shape = RoundedCornerShape(24.dp)
+            ),
+        colors = CardDefaults.cardColors(
+            containerColor = Color.Transparent
+        ),
+        shape = RoundedCornerShape(24.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            parsedColor.copy(alpha = 0.15f),
+                            parsedColor.copy(alpha = 0.02f)
+                        )
+                    )
+                )
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)

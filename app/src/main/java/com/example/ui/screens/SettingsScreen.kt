@@ -30,6 +30,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.core.content.FileProvider
+import java.io.File
+import java.io.FileOutputStream
 import com.example.ExpenseFlowApplication
 import com.example.data.repository.BackupManager
 import com.example.ui.viewmodel.ExpenseViewModel
@@ -61,7 +64,8 @@ fun SettingsScreen(
         Triple("SUNSET_CORAL", "Sunset Coral", Color(0xFFA53C1B)),
         Triple("MIDNIGHT_ROYAL", "Midnight Royal", Color(0xFF1A237E)),
         Triple("OCEAN_BREEZE", "Ocean Breeze", Color(0xFF006064)),
-        Triple("ROSE_BLOSSOM", "Rose Blossom", Color(0xFF880E4F))
+        Triple("ROSE_BLOSSOM", "Rose Blossom", Color(0xFF880E4F)),
+        Triple("YELLOW", "Amber Gold", Color(0xFFE4C54A))
     )
 
     // Setup file picker for JSON backup restore!
@@ -90,6 +94,39 @@ fun SettingsScreen(
                     }
                 } catch (e: Exception) {
                     Toast.makeText(context, "Error: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    // Setup file picker for SQLite DB backup restore!
+    val restoreDbLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            coroutineScope.launch {
+                try {
+                    val app = context.applicationContext as ExpenseFlowApplication
+                    val dbFile = context.getDatabasePath("expenseflow_database")
+                    
+                    // Close the database to release file locks
+                    app.database.close()
+                    
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        dbFile.outputStream().use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+                    
+                    // Delete wal and shm files so that the new db file takes priority
+                    val walFile = context.getDatabasePath("expenseflow_database-wal")
+                    val shmFile = context.getDatabasePath("expenseflow_database-shm")
+                    if (walFile.exists()) walFile.delete()
+                    if (shmFile.exists()) shmFile.delete()
+                    
+                    Toast.makeText(context, "Database restored successfully! Please restart the app.", Toast.LENGTH_LONG).show()
+                } catch (e: Exception) {
+                    Toast.makeText(context, "Failed to restore database: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -368,7 +405,94 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                // Backup Button
+                // ------------------ SQLite DB BACKUP (.db) ------------------
+                Text(
+                    text = "Recommended SQLite Backup (.db)",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                // Export SQLite Database .db File Button
+                Button(
+                    onClick = {
+                        coroutineScope.launch {
+                            try {
+                                val app = context.applicationContext as ExpenseFlowApplication
+                                val db = app.database
+                                // Force checkpoint to flush WAL changes to main DB file
+                                try {
+                                    db.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)").use { it.moveToFirst() }
+                                } catch (e: Exception) {
+                                    e.printStackTrace()
+                                }
+                                
+                                val dbFile = context.getDatabasePath("expenseflow_database")
+                                if (dbFile.exists()) {
+                                    val cachePath = File(context.cacheDir, "backups")
+                                    cachePath.mkdirs()
+                                    val backupFile = File(cachePath, "expenseflow_backup.db")
+                                    
+                                    dbFile.inputStream().use { input ->
+                                        backupFile.outputStream().use { output ->
+                                            input.copyTo(output)
+                                        }
+                                    }
+                                    
+                                    // Share .db file via Android Action Send
+                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", backupFile)
+                                    val sendIntent = Intent().apply {
+                                        action = Intent.ACTION_SEND
+                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                        type = "application/octet-stream"
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    val shareIntent = Intent.createChooser(sendIntent, "Save or Export Database File")
+                                    context.startActivity(shareIntent)
+                                } else {
+                                    Toast.makeText(context, "Database file not found!", Toast.LENGTH_SHORT).show()
+                                }
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "Export failed: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(imageVector = Icons.Default.Save, contentDescription = null)
+                        Text("Export SQLite Database (.db)")
+                    }
+                }
+
+                // Import SQLite Database .db File Button
+                OutlinedButton(
+                    onClick = { restoreDbLauncher.launch("*/*") },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(imageVector = Icons.Default.FileOpen, contentDescription = null)
+                        Text("Import SQLite Database (.db)")
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // ------------------ JSON BACKUP (Legacy) ------------------
+                Text(
+                    text = "Text-based Backup (JSON)",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                // Backup Button (JSON)
                 Button(
                     onClick = {
                         coroutineScope.launch {
@@ -396,18 +520,22 @@ fun SettingsScreen(
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(imageVector = Icons.Default.CloudUpload, contentDescription = null)
-                        Text("Export Backup File")
+                        Text("Export JSON Backup")
                     }
                 }
 
-                // Restore Button
+                // Restore Button (JSON)
                 OutlinedButton(
                     onClick = { restoreFileLauncher.launch("application/json") },
                     modifier = Modifier.fillMaxWidth(),
@@ -418,7 +546,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(imageVector = Icons.Default.CloudDownload, contentDescription = null)
-                        Text("Import Backup File")
+                        Text("Import JSON Backup")
                     }
                 }
             }

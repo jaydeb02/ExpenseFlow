@@ -161,6 +161,28 @@ private val RoseDark = darkColorScheme(
     onSurface = RoseOnSurfaceDark
 )
 
+// Yellow (Amber Gold) Color Scheme
+private val YellowLight = lightColorScheme(
+    primary = YellowPrimaryLight,
+    onPrimary = YellowOnPrimaryLight,
+    primaryContainer = YellowPrimaryContainerLight,
+    onPrimaryContainer = YellowOnPrimaryContainerLight,
+    background = YellowBackgroundLight,
+    surface = YellowSurfaceLight,
+    onBackground = YellowOnBackgroundLight,
+    onSurface = YellowOnSurfaceLight
+)
+private val YellowDark = darkColorScheme(
+    primary = YellowPrimaryDark,
+    onPrimary = YellowOnPrimaryDark,
+    primaryContainer = YellowPrimaryContainerDark,
+    onPrimaryContainer = YellowOnPrimaryContainerDark,
+    background = YellowBackgroundDark,
+    surface = YellowSurfaceDark,
+    onBackground = YellowOnBackgroundDark,
+    onSurface = YellowOnSurfaceDark
+)
+
 @Composable
 fun ExpenseFlowTheme(
     themeMode: String = "SYSTEM",
@@ -181,6 +203,7 @@ fun ExpenseFlowTheme(
         "MIDNIGHT_ROYAL" -> if (isDark) MidnightDark else MidnightLight
         "OCEAN_BREEZE" -> if (isDark) OceanDark else OceanLight
         "ROSE_BLOSSOM" -> if (isDark) RoseDark else RoseLight
+        "YELLOW" -> if (isDark) YellowDark else YellowLight
         else -> if (isDark) EmeraldDark else EmeraldLight // Default is Classic Emerald
     }
 

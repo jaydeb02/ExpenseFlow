@@ -135,3 +135,22 @@ val RoseSurfaceDark = Color(0xFF1A1114)
 val RoseOnBackgroundDark = Color(0xFFF0DFE2)
 val RoseOnSurfaceDark = Color(0xFFF0DFE2)
 
+// ==================== Amber Gold (Yellow) Theme ====================
+val YellowPrimaryLight = Color(0xFF725C00)
+val YellowOnPrimaryLight = Color(0xFFFFFFFF)
+val YellowPrimaryContainerLight = Color(0xFFFFE07D)
+val YellowOnPrimaryContainerLight = Color(0xFF241B00)
+val YellowBackgroundLight = Color(0xFFFFFBFF)
+val YellowSurfaceLight = Color(0xFFFFFBFF)
+val YellowOnBackgroundLight = Color(0xFF1E1B16)
+val YellowOnSurfaceLight = Color(0xFF1E1B16)
+
+val YellowPrimaryDark = Color(0xFFE4C54A)
+val YellowOnPrimaryDark = Color(0xFF3C3000)
+val YellowPrimaryContainerDark = Color(0xFF564500)
+val YellowOnPrimaryContainerDark = Color(0xFFFFE07D)
+val YellowBackgroundDark = Color(0xFF171308)
+val YellowSurfaceDark = Color(0xFF171308)
+val YellowOnBackgroundDark = Color(0xFFE8E2D9)
+val YellowOnSurfaceDark = Color(0xFFE8E2D9)
+
