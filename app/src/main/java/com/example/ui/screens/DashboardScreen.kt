@@ -28,6 +28,7 @@ import com.example.data.database.IncomeEntry
 import com.example.ui.components.DonutChart
 import com.example.ui.components.PieChartData
 import com.example.ui.components.TrendBarChart
+import com.example.ui.theme.responsiveDimens
 import com.example.ui.viewmodel.ExpenseViewModel
 import java.text.SimpleDateFormat
 import java.util.*
@@ -225,13 +226,19 @@ fun DashboardScreen(
         Quadruple(topCategory, biggestExpense, categoryNearestLimit, velocityComparison)
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    val dimens = MaterialTheme.responsiveDimens
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 600.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(dimens.paddingMedium),
+            verticalArrangement = Arrangement.spacedBy(dimens.paddingMedium)
+        ) {
         // Welcome and Greeting Heading
         Column(
             modifier = Modifier.fillMaxWidth()
@@ -252,7 +259,7 @@ fun DashboardScreen(
         Card(
             modifier = Modifier.fillMaxWidth().testTag("dashboard_balance_card"),
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-            shape = RoundedCornerShape(24.dp)
+            shape = RoundedCornerShape(dimens.cardCornerRadius)
         ) {
             Box(
                 modifier = Modifier
@@ -264,7 +271,7 @@ fun DashboardScreen(
                             )
                         )
                     )
-                    .padding(20.dp)
+                    .padding(dimens.paddingLarge)
             ) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -373,14 +380,23 @@ fun DashboardScreen(
                                     )
                                     Text(
                                         text = "SALARY INCOME",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = dimens.textCaption
+                                        ),
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                                 Text(
                                     text = "₹${String.format("%,.0f", totalSalaryIncome)}",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = dimens.textTitleMedium
+                                    ),
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
@@ -396,14 +412,23 @@ fun DashboardScreen(
                                     )
                                     Text(
                                         text = "MONTHLY SPENT",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = dimens.textCaption
+                                        ),
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                                 Text(
                                     text = "₹${String.format("%,.0f", totalSpendThisMonth)}",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = dimens.textTitleMedium
+                                    ),
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -464,11 +489,23 @@ fun DashboardScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             val tabs = listOf("DAILY", "WEEKLY", "MONTHLY", "YEARLY")
+            val isCompact = dimens.screenWidthDp < 380
+            val tabFontSize = if (isCompact) 11.sp else dimens.textBodyMedium
             tabs.forEachIndexed { idx, tab ->
                 Tab(
                     selected = activePeriodTab == tab,
                     onClick = { activePeriodTab = tab },
-                    text = { Text(text = tab.lowercase().capitalize()) }
+                    text = {
+                        Text(
+                            text = tab.lowercase().replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() },
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontSize = tabFontSize
+                            ),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip
+                        )
+                    }
                 )
             }
         }
@@ -479,8 +516,8 @@ fun DashboardScreen(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                modifier = Modifier.padding(dimens.paddingMedium),
+                verticalArrangement = Arrangement.spacedBy(dimens.paddingMedium)
             ) {
                 Text(
                     text = "Visual spending split",
@@ -527,12 +564,15 @@ fun DashboardScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.padding(dimens.paddingMedium),
+                    verticalArrangement = Arrangement.spacedBy(dimens.paddingSmall)
                 ) {
                     Text(
                         text = "Monthly Budget Limits",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = dimens.textTitleMedium
+                        ),
                         color = MaterialTheme.colorScheme.onSurface
                     )
 
@@ -555,7 +595,8 @@ fun DashboardScreen(
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f)
                                 ) {
                                     Box(
                                         modifier = Modifier
@@ -564,14 +605,23 @@ fun DashboardScreen(
                                     )
                                     Text(
                                         text = cat.name,
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = dimens.textBodyMedium
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = "₹${String.format("%.0f", spend)} / ₹${String.format("%.0f", limit)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = dimens.textBodySmall
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
                                 )
                             }
 
@@ -601,8 +651,12 @@ fun DashboardScreen(
                                     )
                                     Text(
                                         text = "Budget exceeded by ₹${String.format("%.0f", spend - limit)}!",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.error
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = dimens.textCaption
+                                        ),
+                                        color = MaterialTheme.colorScheme.error,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -618,8 +672,8 @@ fun DashboardScreen(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.padding(dimens.paddingMedium),
+                verticalArrangement = Arrangement.spacedBy(dimens.paddingSmall)
             ) {
                 Text(
                     text = "Financial Insights",
@@ -677,12 +731,14 @@ fun DashboardScreen(
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp)
+                            .padding(dimens.paddingMedium)
                     )
                 }
             }
+            Spacer(modifier = Modifier.height(96.dp * dimens.scaleFactor))
         }
     }
+}
 }
 
 @Composable

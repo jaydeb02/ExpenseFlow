@@ -1,11 +1,18 @@
 package com.example.ui.theme
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
 
 // Emerald
 private val EmeraldLight = lightColorScheme(
@@ -188,6 +195,7 @@ fun ExpenseFlowTheme(
     themeMode: String = "SYSTEM",
     themeAccent: String = "EMERALD",
     amoledBlack: Boolean = false,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val isDark = when (themeMode) {
@@ -196,15 +204,21 @@ fun ExpenseFlowTheme(
         else -> isSystemInDarkTheme()
     }
 
-    val baseScheme = when (themeAccent) {
-        "COSMIC_SLATE" -> if (isDark) SlateDark else SlateLight
-        "LAVENDER" -> if (isDark) LavenderDark else LavenderLight
-        "SUNSET_CORAL" -> if (isDark) CoralDark else CoralLight
-        "MIDNIGHT_ROYAL" -> if (isDark) MidnightDark else MidnightLight
-        "OCEAN_BREEZE" -> if (isDark) OceanDark else OceanLight
-        "ROSE_BLOSSOM" -> if (isDark) RoseDark else RoseLight
-        "YELLOW" -> if (isDark) YellowDark else YellowLight
-        else -> if (isDark) EmeraldDark else EmeraldLight // Default is Classic Emerald
+    val context = LocalContext.current
+    val baseScheme = when {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+        else -> when (themeAccent) {
+            "COSMIC_SLATE" -> if (isDark) SlateDark else SlateLight
+            "LAVENDER" -> if (isDark) LavenderDark else LavenderLight
+            "SUNSET_CORAL" -> if (isDark) CoralDark else CoralLight
+            "MIDNIGHT_ROYAL" -> if (isDark) MidnightDark else MidnightLight
+            "OCEAN_BREEZE" -> if (isDark) OceanDark else OceanLight
+            "ROSE_BLOSSOM" -> if (isDark) RoseDark else RoseLight
+            "YELLOW" -> if (isDark) YellowDark else YellowLight
+            else -> if (isDark) EmeraldDark else EmeraldLight // Default is Classic Emerald
+        }
     }
 
     val colorScheme = if (isDark && amoledBlack) {
@@ -221,9 +235,40 @@ fun ExpenseFlowTheme(
         baseScheme
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+    ProvideResponsiveDimensions {
+        val scaleFactor = MaterialTheme.responsiveDimens.scaleFactor
+        val scaleStyle = { style: TextStyle ->
+            if (style.fontSize.isSp) {
+                style.copy(
+                    fontSize = (style.fontSize.value * scaleFactor).sp,
+                    lineHeight = if (style.lineHeight.isSp) (style.lineHeight.value * scaleFactor).sp else style.lineHeight
+                )
+            } else {
+                style
+            }
+        }
+        val scaledTypography = Typography(
+            displayLarge = scaleStyle(Typography.displayLarge),
+            displayMedium = scaleStyle(Typography.displayMedium),
+            displaySmall = scaleStyle(Typography.displaySmall),
+            headlineLarge = scaleStyle(Typography.headlineLarge),
+            headlineMedium = scaleStyle(Typography.headlineMedium),
+            headlineSmall = scaleStyle(Typography.headlineSmall),
+            titleLarge = scaleStyle(Typography.titleLarge),
+            titleMedium = scaleStyle(Typography.titleMedium),
+            titleSmall = scaleStyle(Typography.titleSmall),
+            bodyLarge = scaleStyle(Typography.bodyLarge),
+            bodyMedium = scaleStyle(Typography.bodyMedium),
+            bodySmall = scaleStyle(Typography.bodySmall),
+            labelLarge = scaleStyle(Typography.labelLarge),
+            labelMedium = scaleStyle(Typography.labelMedium),
+            labelSmall = scaleStyle(Typography.labelSmall)
+        )
+
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = scaledTypography,
+            content = content
+        )
+    }
 }

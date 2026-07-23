@@ -19,6 +19,7 @@ class SettingsRepository(context: Context) {
         private const val KEY_NOTIF_DAILY_SUMMARY = "notif_daily_summary"
         private const val KEY_SHOW_SAVINGS = "show_savings"
         private const val KEY_AMOLED_BLACK = "amoled_black"
+        private const val KEY_DYNAMIC_THEME = "dynamic_theme"
     }
 
     var profileName: String
@@ -64,4 +65,8 @@ class SettingsRepository(context: Context) {
     var amoledBlack: Boolean
         get() = prefs.getBoolean(KEY_AMOLED_BLACK, false)
         set(value) = prefs.edit().putBoolean(KEY_AMOLED_BLACK, value).apply()
+
+    var dynamicTheme: Boolean
+        get() = prefs.getBoolean(KEY_DYNAMIC_THEME, false)
+        set(value) = prefs.edit().putBoolean(KEY_DYNAMIC_THEME, value).apply()
 }

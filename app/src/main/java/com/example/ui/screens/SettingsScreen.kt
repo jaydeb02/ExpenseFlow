@@ -30,12 +30,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
 import com.example.ExpenseFlowApplication
 import com.example.data.repository.BackupManager
 import com.example.ui.viewmodel.ExpenseViewModel
+import com.example.ui.theme.responsiveDimens
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -44,6 +46,7 @@ fun SettingsScreen(
     viewModel: ExpenseViewModel,
     modifier: Modifier = Modifier
 ) {
+    val dimens = MaterialTheme.responsiveDimens
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
@@ -51,6 +54,7 @@ fun SettingsScreen(
     val themeMode by viewModel.themeMode.collectAsState()
     val themeAccent by viewModel.themeAccent.collectAsState()
     val amoledBlack by viewModel.amoledBlack.collectAsState()
+    val dynamicTheme by viewModel.dynamicTheme.collectAsState()
     val firstDayOfWeek by viewModel.firstDayOfWeek.collectAsState()
     val appLockEnabled by viewModel.appLockEnabled.collectAsState()
 
@@ -132,13 +136,78 @@ fun SettingsScreen(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    // Launcher to write SQLite Database backup directly to a user-selected file/folder
+    val createDbLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        if (uri != null) {
+            coroutineScope.launch {
+                try {
+                    val app = context.applicationContext as ExpenseFlowApplication
+                    val db = app.database
+                    // Force checkpoint to flush WAL changes to main DB file
+                    try {
+                        db.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)").use { it.moveToFirst() }
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+
+                    val dbFile = context.getDatabasePath("expenseflow_database")
+                    if (dbFile.exists()) {
+                        context.contentResolver.openOutputStream(uri)?.use { output ->
+                            dbFile.inputStream().use { input ->
+                                input.copyTo(output)
+                            }
+                        }
+                        Toast.makeText(context, "Database backup saved successfully!", Toast.LENGTH_LONG).show()
+                    } else {
+                        Toast.makeText(context, "Database file not found!", Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    Toast.makeText(context, "Failed to save database: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    // Launcher to write JSON backup directly to a user-selected file/folder
+    val createJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            coroutineScope.launch {
+                try {
+                    val app = context.applicationContext as ExpenseFlowApplication
+                    val jsonString = BackupManager.exportBackup(
+                        categoryDao = app.database.categoryDao(),
+                        expenseDao = app.database.expenseDao(),
+                        incomeDao = app.database.incomeDao(),
+                        groupDao = app.database.groupDao(),
+                        settings = app.settingsRepository
+                    )
+                    context.contentResolver.openOutputStream(uri)?.use { output ->
+                        output.write(jsonString.toByteArray(Charsets.UTF_8))
+                    }
+                    Toast.makeText(context, "JSON backup saved successfully!", Toast.LENGTH_LONG).show()
+                } catch (e: Exception) {
+                    Toast.makeText(context, "Failed to save JSON: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 640.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(dimens.paddingMedium),
+            verticalArrangement = Arrangement.spacedBy(dimens.paddingMedium)
+        ) {
         Text(
             text = "Settings",
             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
@@ -258,6 +327,31 @@ fun SettingsScreen(
                             }
                         }
                     }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+
+                // Dynamic Wallpaper / Material You Theme Toggle
+                Row(
+                    modifier = Modifier.fillMaxWidth().testTag("settings_dynamic_theme_row"),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = "Material You Dynamic Theme", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            text = "Use system wallpaper colours for app styling (Android 12+)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = dynamicTheme,
+                        onCheckedChange = { checked ->
+                            viewModel.updateDynamicTheme(checked)
+                        },
+                        modifier = Modifier.testTag("settings_dynamic_theme_switch")
+                    )
                 }
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
@@ -415,45 +509,10 @@ fun SettingsScreen(
                 // Export SQLite Database .db File Button
                 Button(
                     onClick = {
-                        coroutineScope.launch {
-                            try {
-                                val app = context.applicationContext as ExpenseFlowApplication
-                                val db = app.database
-                                // Force checkpoint to flush WAL changes to main DB file
-                                try {
-                                    db.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)").use { it.moveToFirst() }
-                                } catch (e: Exception) {
-                                    e.printStackTrace()
-                                }
-                                
-                                val dbFile = context.getDatabasePath("expenseflow_database")
-                                if (dbFile.exists()) {
-                                    val cachePath = File(context.cacheDir, "backups")
-                                    cachePath.mkdirs()
-                                    val backupFile = File(cachePath, "expenseflow_backup.db")
-                                    
-                                    dbFile.inputStream().use { input ->
-                                        backupFile.outputStream().use { output ->
-                                            input.copyTo(output)
-                                        }
-                                    }
-                                    
-                                    // Share .db file via Android Action Send
-                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", backupFile)
-                                    val sendIntent = Intent().apply {
-                                        action = Intent.ACTION_SEND
-                                        putExtra(Intent.EXTRA_STREAM, uri)
-                                        type = "application/octet-stream"
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    val shareIntent = Intent.createChooser(sendIntent, "Save or Export Database File")
-                                    context.startActivity(shareIntent)
-                                } else {
-                                    Toast.makeText(context, "Database file not found!", Toast.LENGTH_SHORT).show()
-                                }
-                            } catch (e: Exception) {
-                                Toast.makeText(context, "Export failed: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
-                            }
+                        try {
+                            createDbLauncher.launch("expenseflow_backup.db")
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "Export failed: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -483,72 +542,7 @@ fun SettingsScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
 
-                // ------------------ JSON BACKUP (Legacy) ------------------
-                Text(
-                    text = "Text-based Backup (JSON)",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                // Backup Button (JSON)
-                Button(
-                    onClick = {
-                        coroutineScope.launch {
-                            try {
-                                val app = context.applicationContext as ExpenseFlowApplication
-                                val jsonString = BackupManager.exportBackup(
-                                    categoryDao = app.database.categoryDao(),
-                                    expenseDao = app.database.expenseDao(),
-                                    incomeDao = app.database.incomeDao(),
-                                    groupDao = app.database.groupDao(),
-                                    settings = app.settingsRepository
-                                )
-
-                                // Share backup JSON via Android Action Send
-                                val sendIntent = Intent().apply {
-                                    action = Intent.ACTION_SEND
-                                    putExtra(Intent.EXTRA_TEXT, jsonString)
-                                    type = "text/plain"
-                                }
-                                val shareIntent = Intent.createChooser(sendIntent, "Share ExpenseFlow Backup")
-                                context.startActivity(shareIntent)
-                            } catch (e: Exception) {
-                                Toast.makeText(context, "Export failed: ${e.localizedMessage}", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(imageVector = Icons.Default.CloudUpload, contentDescription = null)
-                        Text("Export JSON Backup")
-                    }
-                }
-
-                // Restore Button (JSON)
-                OutlinedButton(
-                    onClick = { restoreFileLauncher.launch("application/json") },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(imageVector = Icons.Default.CloudDownload, contentDescription = null)
-                        Text("Import JSON Backup")
-                    }
-                }
             }
         }
 
@@ -560,12 +554,22 @@ fun SettingsScreen(
             Column(
                 modifier = Modifier.padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    text = "ExpenseFlow v1.0",
+                    text = "ExpenseFlow v1.3 (Build 3)",
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "Developed by Jaydeb",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = "Build Date: 20 Jul 2026",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                 )
                 Text(
                     text = "Offline personal finance tracking built with Jetpack Compose.",
@@ -575,7 +579,10 @@ fun SettingsScreen(
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(110.dp))
     }
+}
 
     // ==================== DIALOG PIN: Set Passcode PIN Dialog ====================
     if (showAppLockDialog) {
@@ -583,11 +590,15 @@ fun SettingsScreen(
         var confirmPinInput by remember { mutableStateOf("") }
         var isConfirmMode by remember { mutableStateOf(false) }
 
-        Dialog(onDismissRequest = { showAppLockDialog = false }) {
+        Dialog(
+            onDismissRequest = { showAppLockDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
             Card(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
+                    .fillMaxWidth(0.92f)
+                    .widthIn(max = 480.dp)
+                    .padding(vertical = 12.dp),
                 shape = RoundedCornerShape(20.dp)
             ) {
                 Column(

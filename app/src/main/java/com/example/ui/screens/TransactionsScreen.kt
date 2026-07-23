@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
@@ -39,6 +40,7 @@ import com.example.data.database.Category
 import com.example.data.database.Expense
 import com.example.data.database.IncomeEntry
 import com.example.ui.viewmodel.ExpenseViewModel
+import com.example.ui.theme.responsiveDimens
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -47,6 +49,7 @@ fun TransactionsScreen(
     viewModel: ExpenseViewModel,
     modifier: Modifier = Modifier
 ) {
+    val dimens = MaterialTheme.responsiveDimens
     val context = LocalContext.current
     val categories by viewModel.categories.collectAsState()
     val expensesWithCategory by viewModel.expensesWithCategory.collectAsState()
@@ -61,9 +64,14 @@ fun TransactionsScreen(
 
     // Preset color swatches for category creation
     val colorSwatches = listOf(
-        "#006C4C", "#3B5BA9", "#7545A9", "#A53C1B",
-        "#E91E63", "#00BCD4", "#FFC107", "#9C27B0",
-        "#4CAF50", "#FF5722", "#607D8B", "#795548"
+        // Row 1
+        "#006C4C", "#3B5BA9", "#7545A9", "#A53C1B", "#E91E63", "#00BCD4",
+        // Row 2
+        "#FFC107", "#9C27B0", "#4CAF50", "#FF5722", "#607D8B", "#795548",
+        // Row 3
+        "#3F51B5", "#8BC34A", "#CDDC39", "#673AB7", "#03A9F4", "#009688",
+        // Row 4
+        "#E53935", "#FF7043", "#FDD835", "#D81B60", "#26A69A", "#1A237E"
     )
 
     // Filter lists
@@ -115,7 +123,7 @@ fun TransactionsScreen(
                         editingCategory = null
                         showCategoryDialog = true
                     },
-                    modifier = Modifier.testTag("add_category_fab"),
+                    modifier = Modifier.padding(bottom = 92.dp).testTag("add_category_fab"),
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 ) {
@@ -124,7 +132,7 @@ fun TransactionsScreen(
             } else {
                 FloatingActionButton(
                     onClick = { showAddDialog = true },
-                    modifier = Modifier.testTag("add_transaction_fab"),
+                    modifier = Modifier.padding(bottom = 92.dp).testTag("add_transaction_fab"),
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 ) {
@@ -133,16 +141,37 @@ fun TransactionsScreen(
             }
         }
     ) { padding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(padding),
+            contentAlignment = Alignment.TopCenter
         ) {
-            Spacer(modifier = Modifier.height(4.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 640.dp)
+                    .padding(horizontal = dimens.paddingMedium),
+                verticalArrangement = Arrangement.spacedBy(dimens.paddingSmall)
+            ) {
+                Spacer(modifier = Modifier.height(dimens.paddingSmall))
 
-            // Tab selectors
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Ledger",
+                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = "Track and manage your incomes, expenses, and categories.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                // Tab selectors
             ScrollableTabRow(
                 selectedTabIndex = when (activeTab) {
                     "ALL" -> 0
@@ -186,7 +215,7 @@ fun TransactionsScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(top = 8.dp, bottom = 80.dp)
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 110.dp)
                 ) {
                     items(
                         items = categories,
@@ -234,7 +263,7 @@ fun TransactionsScreen(
                             .fillMaxWidth()
                             .weight(1f),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(bottom = 80.dp)
+                        contentPadding = PaddingValues(bottom = 110.dp)
                     ) {
                         items(
                             items = filteredTransactions,
@@ -261,6 +290,7 @@ fun TransactionsScreen(
             }
         }
     }
+}
 
     // ==================== DIALOG 1: Add Transaction Dialog ====================
     if (showAddDialog) {
@@ -281,11 +311,15 @@ fun TransactionsScreen(
 
         val sdf = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
 
-        Dialog(onDismissRequest = { showAddDialog = false }) {
+        Dialog(
+            onDismissRequest = { showAddDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
             Card(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
+                    .fillMaxWidth(0.92f)
+                    .widthIn(max = 480.dp)
+                    .padding(vertical = 12.dp),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
@@ -405,7 +439,7 @@ fun TransactionsScreen(
                                 trailingIcon = {
                                     IconButton(onClick = {
                                         val cal = Calendar.getInstance()
-                                        DatePickerDialog(
+                                        val picker = DatePickerDialog(
                                             context,
                                             { _, year, month, dayOfMonth ->
                                                 val selectedCal = Calendar.getInstance()
@@ -415,7 +449,9 @@ fun TransactionsScreen(
                                             cal.get(Calendar.YEAR),
                                             cal.get(Calendar.MONTH),
                                             cal.get(Calendar.DAY_OF_MONTH)
-                                        ).show()
+                                        )
+                                        picker.datePicker.maxDate = System.currentTimeMillis()
+                                        picker.show()
                                     }) {
                                         Icon(
                                             imageVector = Icons.Default.Edit, 
@@ -751,11 +787,15 @@ fun TransactionsScreen(
         var selectedColor by remember { mutableStateOf(editingCategory?.color ?: colorSwatches.first()) }
         var catLimit by remember { mutableStateOf(editingCategory?.monthlyLimit?.toString() ?: "") }
 
-        Dialog(onDismissRequest = { showCategoryDialog = false }) {
+        Dialog(
+            onDismissRequest = { showCategoryDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
             Card(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
+                    .fillMaxWidth(0.92f)
+                    .widthIn(max = 480.dp)
+                    .padding(vertical = 12.dp),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
@@ -875,50 +915,40 @@ fun TransactionsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
 
-                            // Color swatches selector (Grid layout: 4 columns x 3 rows)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                for (i in 0 until 6) {
-                                    val swatch = colorSwatches[i]
-                                    val isSel = selectedColor == swatch
-                                    Box(
-                                        modifier = Modifier
-                                            .size(36.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(android.graphics.Color.parseColor(swatch)))
-                                            .border(
-                                                width = if (isSel) 3.dp else 0.dp,
-                                                color = if (isSel) MaterialTheme.colorScheme.onBackground else Color.Transparent,
-                                                shape = CircleShape
-                                            )
-                                            .clickable { selectedColor = swatch }
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                for (i in 6 until 12) {
-                                    val swatch = colorSwatches[i]
-                                    val isSel = selectedColor == swatch
-                                    Box(
-                                        modifier = Modifier
-                                            .size(36.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(android.graphics.Color.parseColor(swatch)))
-                                            .border(
-                                                width = if (isSel) 3.dp else 0.dp,
-                                                color = if (isSel) MaterialTheme.colorScheme.onBackground else Color.Transparent,
-                                                shape = CircleShape
-                                            )
-                                            .clickable { selectedColor = swatch }
-                                    )
-                                }
-                            }
+                             // Color swatches selector (Grid layout: 6 columns per row)
+                             val chunks = remember(colorSwatches) { colorSwatches.chunked(6) }
+                             Column(
+                                 verticalArrangement = Arrangement.spacedBy(6.dp),
+                                 modifier = Modifier.fillMaxWidth()
+                             ) {
+                                 chunks.forEach { rowSwatches ->
+                                     Row(
+                                         modifier = Modifier.fillMaxWidth(),
+                                         horizontalArrangement = Arrangement.SpaceBetween
+                                     ) {
+                                         rowSwatches.forEach { swatch ->
+                                             val isSel = selectedColor == swatch
+                                             Box(
+                                                 modifier = Modifier
+                                                     .size(36.dp)
+                                                     .clip(CircleShape)
+                                                     .background(Color(android.graphics.Color.parseColor(swatch)))
+                                                     .border(
+                                                         width = if (isSel) 3.dp else 0.dp,
+                                                         color = if (isSel) MaterialTheme.colorScheme.onBackground else Color.Transparent,
+                                                         shape = CircleShape
+                                                     )
+                                                     .clickable { selectedColor = swatch }
+                                             )
+                                         }
+                                         if (rowSwatches.size < 6) {
+                                             repeat(6 - rowSwatches.size) {
+                                                 Spacer(modifier = Modifier.size(36.dp))
+                                             }
+                                         }
+                                     }
+                                 }
+                             }
                         }
                     }
 
@@ -1109,6 +1139,7 @@ fun CategoryListItem(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val dimens = MaterialTheme.responsiveDimens
     val parsedColor = remember(category.color) {
         try {
             Color(android.graphics.Color.parseColor(category.color))
@@ -1155,7 +1186,10 @@ fun CategoryListItem(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = category.name,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = dimens.textBodyMedium
+                    ),
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
@@ -1164,7 +1198,9 @@ fun CategoryListItem(
                     } else {
                         "No spending limit"
                     },
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = dimens.textCaption
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

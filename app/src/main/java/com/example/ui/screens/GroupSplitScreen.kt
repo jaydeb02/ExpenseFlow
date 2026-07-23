@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
@@ -46,6 +47,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.layout.layout
 import com.example.data.database.*
 import com.example.ui.viewmodel.GroupViewModel
+import com.example.ui.theme.responsiveDimens
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -54,6 +56,7 @@ fun GroupSplitScreen(
     viewModel: GroupViewModel,
     modifier: Modifier = Modifier
 ) {
+    val dimens = MaterialTheme.responsiveDimens
     val context = LocalContext.current
     val groups by viewModel.allGroups.collectAsState()
     val activeGroupId by viewModel.activeGroupId.collectAsState()
@@ -72,7 +75,7 @@ fun GroupSplitScreen(
             floatingActionButton = {
                 FloatingActionButton(
                     onClick = { showCreateGroupDialog = true },
-                    modifier = Modifier.testTag("create_group_fab"),
+                    modifier = Modifier.padding(bottom = 92.dp).testTag("create_group_fab"),
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 ) {
@@ -80,13 +83,19 @@ fun GroupSplitScreen(
                 }
             }
         ) { padding ->
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(padding),
+                contentAlignment = Alignment.TopCenter
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 640.dp)
+                        .padding(dimens.paddingMedium),
+                    verticalArrangement = Arrangement.spacedBy(dimens.paddingMedium)
+                ) {
                 Text(
                     text = "Group Splits",
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
@@ -125,7 +134,8 @@ fun GroupSplitScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(bottom = 110.dp)
                     ) {
                         items(
                             items = groups,
@@ -204,6 +214,7 @@ fun GroupSplitScreen(
             }
         }
     }
+}
     } else {
         // ==================== SCREEN B: Group Details (Tabs & Particulars) ====================
         var groupDetailTab by remember { mutableStateOf("PARTICULARS") } // "PARTICULARS", "LEDGER", "SETTLEMENT"
@@ -238,7 +249,7 @@ fun GroupSplitScreen(
                 if (groupDetailTab == "PARTICULARS") {
                     FloatingActionButton(
                         onClick = { showAddParticularDialog = true },
-                        modifier = Modifier.testTag("add_particular_fab"),
+                        modifier = Modifier.padding(bottom = 92.dp).testTag("add_particular_fab"),
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     ) {
@@ -247,13 +258,19 @@ fun GroupSplitScreen(
                 }
             }
         ) { padding ->
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(padding),
+                contentAlignment = Alignment.TopCenter
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 640.dp)
+                        .padding(horizontal = dimens.paddingMedium),
+                    verticalArrangement = Arrangement.spacedBy(dimens.paddingSmall)
+                ) {
                 // Tab Selection
                 TabRow(
                     selectedTabIndex = when (groupDetailTab) {
@@ -264,20 +281,46 @@ fun GroupSplitScreen(
                     containerColor = Color.Transparent,
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    val isCompact = dimens.screenWidthDp < 380
+                    val tabFontSize = if (isCompact) 11.sp else dimens.textBodyMedium
                     Tab(
                         selected = groupDetailTab == "PARTICULARS",
                         onClick = { groupDetailTab = "PARTICULARS" },
-                        text = { Text("Bills") }
+                        text = {
+                            Text(
+                                text = "Bills",
+                                fontSize = tabFontSize,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     )
                     Tab(
                         selected = groupDetailTab == "LEDGER",
                         onClick = { groupDetailTab = "LEDGER" },
-                        text = { Text("Itemized Ledger") }
+                        text = {
+                            Text(
+                                text = "Ledger",
+                                fontSize = tabFontSize,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     )
                     Tab(
                         selected = groupDetailTab == "SETTLEMENT",
                         onClick = { groupDetailTab = "SETTLEMENT" },
-                        text = { Text("Settle Up") }
+                        text = {
+                            Text(
+                                text = "Settle Up",
+                                fontSize = tabFontSize,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     )
                 }
 
@@ -311,7 +354,7 @@ fun GroupSplitScreen(
                                     .fillMaxWidth()
                                     .weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                                contentPadding = PaddingValues(bottom = 80.dp)
+                                contentPadding = PaddingValues(bottom = 110.dp)
                             ) {
                                 items(
                                     items = activeParticulars,
@@ -398,7 +441,7 @@ fun GroupSplitScreen(
                                     .fillMaxWidth()
                                     .weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                                contentPadding = PaddingValues(bottom = 20.dp)
+                                contentPadding = PaddingValues(bottom = 110.dp)
                             ) {
                                 items(
                                     items = ledger,
@@ -516,7 +559,8 @@ fun GroupSplitScreen(
                                                     memberName = bal.member.name,
                                                     paid = bal.totalPaid,
                                                     benefit = bal.totalBenefit,
-                                                    netBalance = bal.netBalance
+                                                    netBalance = bal.netBalance,
+                                                    settlements = settlementResult?.simplifiedSettlement ?: emptyList()
                                                 )
                                             },
                                             modifier = Modifier.size(36.dp)
@@ -659,12 +703,14 @@ fun GroupSplitScreen(
                                     Text("Share Settlement Report")
                                 }
                             }
-                            Spacer(modifier = Modifier.height(24.dp))
+                            
+                            Spacer(modifier = Modifier.height(110.dp))
                         }
                     }
                 }
             }
         }
+    }
 
         // ==================== DIALOG D: Add Particular Bill Split Dialog ====================
         if (showAddParticularDialog) {
@@ -692,11 +738,15 @@ fun GroupSplitScreen(
                 }
             }
 
-            Dialog(onDismissRequest = { showAddParticularDialog = false }) {
+            Dialog(
+                onDismissRequest = { showAddParticularDialog = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
                 Card(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
+                        .fillMaxWidth(0.92f)
+                        .widthIn(max = 480.dp)
+                        .padding(vertical = 12.dp),
                     shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
@@ -793,7 +843,7 @@ fun GroupSplitScreen(
                                         IconButton(onClick = {
                                             val cal = Calendar.getInstance()
                                             cal.timeInMillis = date
-                                            DatePickerDialog(
+                                            val picker = DatePickerDialog(
                                                 context,
                                                 { _, year, month, dayOfMonth ->
                                                     val selectedCal = Calendar.getInstance()
@@ -803,7 +853,9 @@ fun GroupSplitScreen(
                                                 cal.get(Calendar.YEAR),
                                                 cal.get(Calendar.MONTH),
                                                 cal.get(Calendar.DAY_OF_MONTH)
-                                            ).show()
+                                            )
+                                            picker.datePicker.maxDate = System.currentTimeMillis()
+                                            picker.show()
                                         }) {
                                             Icon(imageVector = Icons.Default.Edit, contentDescription = "Pick Date", tint = MaterialTheme.colorScheme.primary)
                                         }
@@ -875,7 +927,7 @@ fun GroupSplitScreen(
                                             placeholder = { Text("₹0") },
                                             singleLine = true,
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                            modifier = Modifier.weight(1f).height(50.dp),
+                                            modifier = Modifier.weight(1f).height(56.dp),
                                             shape = RoundedCornerShape(8.dp)
                                         )
                                     }
@@ -961,7 +1013,7 @@ fun GroupSplitScreen(
                                                 singleLine = true,
                                                 enabled = benefitsSelection[member.id] == true,
                                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                                modifier = Modifier.weight(1f).height(50.dp),
+                                                modifier = Modifier.weight(1f).height(56.dp),
                                                 shape = RoundedCornerShape(8.dp)
                                             )
                                         }
@@ -1081,11 +1133,15 @@ fun GroupSplitScreen(
         var groupDate by remember { mutableStateOf(System.currentTimeMillis()) }
         val sdfGroup = remember { SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()) }
 
-        Dialog(onDismissRequest = { showCreateGroupDialog = false }) {
+        Dialog(
+            onDismissRequest = { showCreateGroupDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
             Card(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
+                    .fillMaxWidth(0.92f)
+                    .widthIn(max = 480.dp)
+                    .padding(vertical = 12.dp),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
@@ -1156,7 +1212,7 @@ fun GroupSplitScreen(
                                     IconButton(onClick = {
                                         val cal = Calendar.getInstance()
                                         cal.timeInMillis = groupDate
-                                        DatePickerDialog(
+                                        val picker = DatePickerDialog(
                                             context,
                                             { _, year, month, dayOfMonth ->
                                                 val selectedCal = Calendar.getInstance()
@@ -1166,7 +1222,9 @@ fun GroupSplitScreen(
                                             cal.get(Calendar.YEAR),
                                             cal.get(Calendar.MONTH),
                                             cal.get(Calendar.DAY_OF_MONTH)
-                                        ).show()
+                                        )
+                                        picker.datePicker.maxDate = System.currentTimeMillis()
+                                        picker.show()
                                     }) {
                                         Icon(imageVector = Icons.Default.Edit, contentDescription = "Pick Date", tint = MaterialTheme.colorScheme.primary)
                                     }
@@ -1339,17 +1397,18 @@ fun generateAndSharePdfReceipt(
     memberName: String,
     paid: Double,
     benefit: Double,
-    netBalance: Double
+    netBalance: Double,
+    settlements: List<com.example.data.repository.SimplifiedSettlement>
 ) {
     val pdfDocument = PdfDocument()
-    val pageInfo = PdfDocument.PageInfo.Builder(450, 600, 1).create()
+    val pageInfo = PdfDocument.PageInfo.Builder(450, 720, 1).create()
     val page = pdfDocument.startPage(pageInfo)
     val canvas = page.canvas
     val paint = Paint()
 
     // Background Color
     paint.color = AndroidColor.WHITE
-    canvas.drawRect(0f, 0f, 450f, 600f, paint)
+    canvas.drawRect(0f, 0f, 450f, 720f, paint)
 
     // Main Header Accent Block
     paint.color = AndroidColor.parseColor("#006C4C") // Dark green/teal brand accent color
@@ -1388,29 +1447,29 @@ fun generateAndSharePdfReceipt(
 
     // Financial Standings Detail Box
     paint.color = AndroidColor.parseColor("#F7F9FA")
-    canvas.drawRect(20f, 260f, 430f, 420f, paint)
+    canvas.drawRect(20f, 260f, 430f, 410f, paint)
 
     paint.color = AndroidColor.parseColor("#333333")
     paint.textSize = 14f
     paint.isFakeBoldText = false
-    canvas.drawText("Total Amount Paid:", 40f, 300f, paint)
+    canvas.drawText("Total Amount Paid:", 40f, 295f, paint)
     paint.isFakeBoldText = true
-    canvas.drawText("₹${String.format("%,.2f", paid)}", 280f, 300f, paint)
+    canvas.drawText("₹${String.format("%,.2f", paid)}", 280f, 295f, paint)
 
     paint.isFakeBoldText = false
-    canvas.drawText("Your Expense Share:", 40f, 340f, paint)
+    canvas.drawText("Your Expense Share:", 40f, 330f, paint)
     paint.isFakeBoldText = true
-    canvas.drawText("₹${String.format("%,.2f", benefit)}", 280f, 340f, paint)
+    canvas.drawText("₹${String.format("%,.2f", benefit)}", 280f, 330f, paint)
 
     // Internal divider
     paint.color = AndroidColor.parseColor("#E0E0E0")
-    canvas.drawRect(35f, 370f, 415f, 371f, paint)
+    canvas.drawRect(35f, 355f, 415f, 356f, paint)
 
     // Net Standing
     paint.color = AndroidColor.parseColor("#333333")
     paint.textSize = 15f
     paint.isFakeBoldText = true
-    canvas.drawText("Net Standing:", 40f, 400f, paint)
+    canvas.drawText("Net Standing:", 40f, 385f, paint)
 
     val (standingText, colorHex) = when {
         netBalance > 0.01 -> "Gets back ₹${String.format("%,.2f", netBalance)}" to "#006C4C" // Primary color green
@@ -1418,24 +1477,58 @@ fun generateAndSharePdfReceipt(
         else -> "Perfectly Settled" to "#4A4A4A" // Medium gray
     }
     paint.color = AndroidColor.parseColor(colorHex)
-    canvas.drawText(standingText, 220f, 400f, paint)
+    canvas.drawText(standingText, 220f, 385f, paint)
+
+    // Settlement Breakdown Section
+    paint.color = AndroidColor.parseColor("#333333")
+    paint.textSize = 13f
+    paint.isFakeBoldText = true
+    canvas.drawText("Settlement Breakdown:", 25f, 440f, paint)
+
+    // soft background for settlements list
+    paint.color = AndroidColor.parseColor("#F9FAFA")
+    canvas.drawRect(20f, 455f, 430f, 575f, paint)
+
+    paint.textSize = 11.5f
+    paint.isFakeBoldText = false
+
+    val memberSettlementList = settlements.filter {
+        it.debtor.name == memberName || it.creditor.name == memberName
+    }
+
+    var currentY = 485f
+    if (memberSettlementList.isEmpty()) {
+        paint.color = AndroidColor.parseColor("#777777")
+        canvas.drawText("• No pending payments. Fully settled up!", 40f, currentY, paint)
+    } else {
+        memberSettlementList.take(4).forEach { item ->
+            if (item.debtor.name == memberName) {
+                paint.color = AndroidColor.parseColor("#B00020") // red text for owing
+                canvas.drawText("• Pay ₹${String.format("%,.2f", item.amount)} to ${item.creditor.name}", 40f, currentY, paint)
+            } else {
+                paint.color = AndroidColor.parseColor("#006C4C") // green text for getting
+                canvas.drawText("• Receive ₹${String.format("%,.2f", item.amount)} from ${item.debtor.name}", 40f, currentY, paint)
+            }
+            currentY += 22f
+        }
+    }
 
     // Receipt Footer
     paint.color = AndroidColor.parseColor("#777777")
     paint.textSize = 11f
     paint.isFakeBoldText = false
-    canvas.drawText("Generated on ${SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date())}", 25f, 460f, paint)
-    canvas.drawText("This is an automatically generated receipt from ExpenseFlow.", 25f, 485f, paint)
+    canvas.drawText("Generated on ${SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date())}", 25f, 605f, paint)
+    canvas.drawText("This is an automatically generated receipt from ExpenseFlow.", 25f, 625f, paint)
 
     // Subtle aesthetic barcode or bottom pattern to look professional
     paint.color = AndroidColor.parseColor("#CCCCCC")
     for (i in 0..12) {
         val barWidth = if (i % 3 == 0) 6f else if (i % 2 == 0) 3f else 2f
         val startX = 25f + (i * 12)
-        canvas.drawRect(startX, 520f, startX + barWidth, 550f, paint)
+        canvas.drawRect(startX, 655f, startX + barWidth, 685f, paint)
     }
     paint.textSize = 9f
-    canvas.drawText("*EF-${memberName.hashCode().let { Math.abs(it) }}*", 200f, 540f, paint)
+    canvas.drawText("*EF-${memberName.hashCode().let { Math.abs(it) }}*", 200f, 675f, paint)
 
     pdfDocument.finishPage(page)
 

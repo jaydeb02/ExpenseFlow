@@ -49,6 +49,9 @@ class ExpenseViewModel(
     private val _amoledBlack = MutableStateFlow(settingsRepository.amoledBlack)
     val amoledBlack: StateFlow<Boolean> = _amoledBlack.asStateFlow()
 
+    private val _dynamicTheme = MutableStateFlow(settingsRepository.dynamicTheme)
+    val dynamicTheme: StateFlow<Boolean> = _dynamicTheme.asStateFlow()
+
     // Preferences Setters
     fun updateShowSavings(show: Boolean) {
         settingsRepository.showSavings = show
@@ -58,6 +61,11 @@ class ExpenseViewModel(
     fun updateAmoledBlack(enabled: Boolean) {
         settingsRepository.amoledBlack = enabled
         _amoledBlack.value = enabled
+    }
+
+    fun updateDynamicTheme(enabled: Boolean) {
+        settingsRepository.dynamicTheme = enabled
+        _dynamicTheme.value = enabled
     }
 
     fun updateProfileName(name: String) {
